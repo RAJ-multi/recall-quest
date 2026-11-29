@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { UserProfile } from '../../types/dashboard.ts';
 import { MenuIcon, BellIcon, TrophyIcon, ZapIcon, LogOutIcon } from '../common/Icons.tsx';
 
@@ -11,6 +12,37 @@ interface HeaderProps {
 
 export function Header({ user, onOpenMobileNav, onSignOut, isGuest, avatarUrl }: HeaderProps) {
   const xpPercent = Math.round((user.currentXp / user.nextLevelXp) * 100);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const notificationsButtonRef = useRef<HTMLButtonElement>(null);
+  const notificationsPanelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (isNotificationsOpen) notificationsPanelRef.current?.focus();
+  }, [isNotificationsOpen]);
+
+  useEffect(() => {
+    if (!isNotificationsOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !notificationsRef.current?.contains(event.target)) {
+        setIsNotificationsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsNotificationsOpen(false);
+        notificationsButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isNotificationsOpen]);
 
   return (
     <header className="dashboard-header">
@@ -65,15 +97,39 @@ export function Header({ user, onOpenMobileNav, onSignOut, isGuest, avatarUrl }:
           </div>
         </div>
 
-        {/* Notification Bell Button */}
-        <button
-          type="button"
-          className="dashboard-header__action-btn"
-          aria-label="Notifications (2 unread reminders)"
-        >
-          <BellIcon size={18} />
-          <span className="dashboard-header__badge-dot" />
-        </button>
+        {/* Notification Bell and Empty State */}
+        <div className="dashboard-notifications" ref={notificationsRef}>
+          <button
+            type="button"
+            className="dashboard-header__action-btn"
+            ref={notificationsButtonRef}
+            aria-label="Notifications"
+            aria-haspopup="dialog"
+            aria-expanded={isNotificationsOpen}
+            aria-controls="dashboard-notifications-panel"
+            onClick={() => setIsNotificationsOpen((open) => !open)}
+          >
+            <BellIcon size={18} />
+          </button>
+
+          {isNotificationsOpen && (
+            <section
+              id="dashboard-notifications-panel"
+              className="dashboard-notifications__panel"
+              role="dialog"
+              tabIndex={-1}
+              ref={notificationsPanelRef}
+              aria-labelledby="dashboard-notifications-title"
+              aria-describedby="dashboard-notifications-description"
+            >
+              <div className="dashboard-notifications__empty-icon" aria-hidden="true">
+                <BellIcon size={22} />
+              </div>
+              <h2 id="dashboard-notifications-title">You&apos;re all caught up!</h2>
+              <p id="dashboard-notifications-description">No new notifications right now.</p>
+            </section>
+          )}
+        </div>
 
         {/* Profile Badge & Logout */}
         <div className="user-profile-badge">
