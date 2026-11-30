@@ -7,11 +7,17 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { App } from './App.tsx';
 import { CHATS_STORAGE_KEY, createNewConversation } from './services/chatStorage.ts';
 import type { AuthCallback } from './services/authCallbackUtils.ts';
-import { createNewExam, EXAM_STORAGE_KEY } from './services/examStorage.ts';
+import { createNewExam, createNewTopic, EXAM_STORAGE_KEY } from './services/examStorage.ts';
 import { SETTINGS_STORAGE_KEY } from './services/settingsStorage.ts';
 import { intelligentCoachService } from './services/intelligentCoachService.ts';
 import { ONBOARDING_STORAGE_KEY } from './services/onboardingStorage.ts';
 import { storageNamespace } from './services/storageNamespace.ts';
+import { ANALYTICS_STORAGE_KEY, loadSessionHistory } from './services/analyticsStorage.ts';
+import { loadSrsRecords } from './services/srsStorage.ts';
+import { GameSessionSummaryView } from './components/games/GameSessionSummaryView.tsx';
+import { firebaseAIClient } from './services/firebaseAIClient.ts';
+import { evaluateRecallAnswer, summarizeRecallAttempts } from './services/recallEvaluator.ts';
+import type { GameSessionSummary, RecallAttempt } from './types/game.ts';
 
 const auth = vi.hoisted(() => ({
   callback: undefined as ((event: AuthChangeEvent, session: Session | null) => void) | undefined,
@@ -152,6 +158,265 @@ async function reloadApp() {
   root = createRoot(container);
   await act(async () => root.render(<App />));
 }
+
+it('conceals the current answer and updates saved XP and level immediately after a recall session', async () => {
+  const exam = createNewExam({ title: 'Algebra final', subject: 'x > 0', examDate: '2027-01-05', priority: 'normal' });
+  const topic = createNewTopic('x > 0');
+  localStorage.setItem(`u_alice_${EXAM_STORAGE_KEY}`, JSON.stringify([{ ...exam, topics: [topic] }]));
+  localStorage.setItem(`u_alice_${ANALYTICS_STORAGE_KEY}`, JSON.stringify([{
+    sessionId: 'old-session', mode: 'code', examId: 'previous-exam', examTitle: 'Previous exam',
+    subject: 'Algebra', startedAt: NOW, endedAt: NOW, totalCards: 10, correctCount: 10,
+    accuracyPercentage: 100, totalXp: 490, attempts: [], missedCards: [],
+  }]));
+  await act(async () => root.render(<App />));
+  expect(container.querySelector('.level-indicator')?.getAttribute('title')).toBe('Level 1 (490 / 500 XP)');
+  await click('Memory GamesArena');
+  await click('Launch Code Recall Session');
+  expect(container.querySelector('.game-stage-container')?.textContent).toContain('x > 0');
+
+  await click('Ready to Recall Now');
+  expect(container.querySelector('.game-stage-container')?.textContent).not.toContain('x > 0');
+  const input = container.querySelector<HTMLInputElement>('#code-recall-input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'x > 0');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click('Verify Recall');
+  expect(container.querySelector('.game-stage-container')?.textContent).toContain('x > 0');
+  await click('View Session Results');
+  expect(container.querySelector('.game-summary-view')?.textContent).toContain('Level 2');
+  await act(async () => container.querySelector<HTMLElement>('.game-summary-attempt-item__header')!.click());
+  const [, submittedAnswer] = container.querySelectorAll('.game-summary-attempt-detail-grid p');
+  expect(submittedAnswer.classList.contains('text-emerald')).toBe(true);
+  expect(submittedAnswer.classList.contains('text-amber')).toBe(false);
+  expect(container.querySelector('.level-indicator')?.getAttribute('title')).toBe('Level 2 (40 / 500 XP)');
+  expect(loadSessionHistory().sessions.map(({ totalXp }) => totalXp)).toEqual([50, 490]);
+  expect(Object.values(loadSrsRecords().records)[0]).toMatchObject({ totalReviews: 1, successfulReviews: 1 });
+
+  await click('Play Another Deck');
+  await click('Launch Code Recall Session');
+  await click('Ready to Recall Now');
+  const secondInput = container.querySelector<HTMLInputElement>('#code-recall-input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(secondInput, 'x > 0');
+    secondInput.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click("I Don't Remember (Give Up)");
+  await click('View Session Results');
+  expect(container.querySelector('.game-summary-view')?.textContent).toContain('1 missed');
+  expect(container.querySelector('.game-summary-view')?.textContent).toContain('Replay 1 to review');
+  expect(loadSessionHistory().sessions[0].attempts[0].evaluation).toMatchObject({ grade: 'missed', reason: 'blank', xpAwarded: 0 });
+  const savedHistory = loadSessionHistory();
+  const savedSchedule = loadSrsRecords();
+  await vi.waitFor(() => expect(container.textContent).toContain('Try a follow-up'));
+  await click('Try a follow-up');
+  expect(container.textContent).toContain('Study, hide, retry');
+  expect(container.textContent).toContain('Rule-based retry');
+  expect(container.textContent).not.toContain('AI-generated question');
+  await click('Hide answer and try');
+  const practice = container.querySelector('[aria-label="Coach practice"]')!;
+  expect(container.querySelector('.game-summary-view')?.textContent).not.toContain('x > 0');
+  expect(container.querySelector('.game-summary-breakdown-card')).toBeNull();
+  const practiceInput = practice.querySelector('input')!;
+  expect(document.activeElement).toBe(practiceInput);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(practiceInput, 'x > 0');
+    practiceInput.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => practiceInput.form!.requestSubmit());
+  expect(practice.querySelector('[role="status"]')?.textContent).toContain('Correct on this attempt');
+  expect(practice.textContent).toContain('x > 0');
+  await click('See revision plan');
+  expect(document.activeElement?.textContent).toContain('Revision plan');
+  expect(loadSessionHistory()).toEqual(savedHistory);
+  expect(loadSrsRecords()).toEqual(savedSchedule);
+  expect(container.querySelector('.level-indicator')?.getAttribute('title')).toBe('Level 2 (40 / 500 XP)');
+  await click('Replay 1 to review');
+  await click('Ready to Recall Now');
+  expect(container.querySelector('.game-stage-container')?.textContent).not.toContain('x > 0');
+
+  await reloadApp();
+  expect(container.querySelector('.level-indicator')?.getAttribute('title')).toBe('Level 2 (40 / 500 XP)');
+});
+
+it('uses a consented AI question, corrects the new response locally and clears practice on session change', async () => {
+  const card = {
+    id: 'boundary', examId: 'exam', examTitle: 'Algebra final', subject: 'Algebra',
+    topicId: 'topic', topicTitle: 'Inequalities', prompt: 'Express at least five using x.', term: 'x ≥ 5',
+  };
+  const attempt: RecallAttempt = {
+    cardId: card.id, card, expectedTerm: card.term, userResponse: 'x > 5',
+    evaluation: evaluateRecallAnswer(card.term, 'x > 5', 'code'), mode: 'code', timestamp: NOW, timeSpentMs: 1000,
+  };
+  const summary: GameSessionSummary = {
+    sessionId: 'boundary-session', mode: 'code', examId: card.examId, examTitle: card.examTitle,
+    subject: card.subject, startedAt: NOW, endedAt: NOW, ...summarizeRecallAttempts([attempt]),
+  };
+  const generateContent = vi.fn().mockResolvedValue({
+    text: JSON.stringify({ lessons: [{
+      attemptRef: 'A1', supportQuote: 'at least five', example: '', explanation: '',
+      mnemonic: 'The underline lets the endpoint in.',
+      question: 'What inequality includes 5 and all larger x values?',
+    }] }),
+    inferenceSource: 'in_cloud',
+  });
+  vi.spyOn(firebaseAIClient, 'getDeviceAvailability').mockResolvedValue('unsupported');
+  vi.spyOn(firebaseAIClient, 'createRequest').mockReturnValue({ generateContent, initializeDeviceModel: vi.fn() });
+  async function renderSummary(sessionId: string) {
+    await act(async () => root.render(
+      <GameSessionSummaryView summary={{ ...summary, sessionId }} level={1} storageWarning={null}
+        onReplayReview={vi.fn()} onStartNewSession={vi.fn()} onReturnToLobby={vi.fn()} />
+    ));
+  }
+
+  await renderSummary(summary.sessionId);
+  await vi.waitFor(() => expect(container.textContent).toContain('Try a follow-up'));
+  const hybrid = 'Analyze with on-device preference and cloud fallback';
+  const consent = container.querySelector<HTMLInputElement>('.ai-coach-consent input')!;
+  await click(hybrid);
+  expect(generateContent).not.toHaveBeenCalled();
+  await act(async () => consent.click());
+  await click(hybrid);
+  expect(consent.checked).toBe(false);
+  expect(container.textContent).toContain('Cloud (Firebase reported)');
+  expect(container.textContent).toContain('The underline lets the endpoint in.');
+  await click('Try a follow-up');
+  const practice = container.querySelector('[aria-label="Coach practice"]')!;
+  expect(practice.textContent).toContain('What inequality includes 5 and all larger x values?');
+  expect(container.textContent).not.toContain(card.term);
+  const input = practice.querySelector('input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'x < 5');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click('Check answer');
+  expect(practice.querySelector('[role="status"]')?.textContent).toContain('Missed');
+  expect(practice.textContent).toContain('less than 5');
+  expect(practice.textContent).toContain(card.term);
+  expect(generateContent).toHaveBeenCalledOnce();
+
+  await renderSummary('different-session');
+  expect(container.querySelector('[aria-label="Coach practice"]')).toBeNull();
+  expect(container.textContent).toContain('Rule-Based Fallback');
+  await renderSummary(summary.sessionId);
+  expect(container.querySelector('.game-summary-breakdown-card')).not.toBeNull();
+  expect(container.textContent).not.toContain('The underline lets the endpoint in.');
+});
+
+it('conceals the answer during voice recall and grades the recognized transcript', async () => {
+  const exam = createNewExam({ title: 'Algebra final', subject: 'x > 0', examDate: '2027-01-05', priority: 'normal' });
+  localStorage.setItem(`u_alice_${EXAM_STORAGE_KEY}`, JSON.stringify([{ ...exam, topics: [createNewTopic('x > 0')] }]));
+  class SpeechRecognitionStub {
+    onresult?: (event: { resultIndex: number; results: unknown[] }) => void;
+
+    start() {
+      this.onresult?.({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: 'x < 0' } }],
+      });
+    }
+
+    abort() {}
+  }
+  vi.stubGlobal('SpeechRecognition', SpeechRecognitionStub);
+  await act(async () => root.render(<App />));
+  await click('Memory GamesArena');
+  const voiceOption = [...container.querySelectorAll<HTMLElement>('[role=radio]')]
+    .find((option) => option.textContent.includes('Voice Recall'))!;
+  await act(async () => voiceOption.click());
+  await click('Launch Voice Recall Session');
+  await click('Ready to Speak Now');
+  const stage = container.querySelector('.game-stage-container');
+  expect(stage?.textContent).not.toContain('x > 0');
+  expect(stage?.textContent).toContain('x < 0');
+  await click('Verify Spoken Answer');
+  expect(stage?.textContent).toContain('x > 0');
+  await click('View Session Results');
+  expect(loadSessionHistory().sessions[0]).toMatchObject({
+    mode: 'voice', accuracyPercentage: 0, totalXp: 0,
+    attempts: [{ evaluation: { grade: 'missed', reason: 'symbol' } }],
+  });
+});
+
+it('runs a signed-out sample session through the real grader and coach without saving progress', async () => {
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  localStorage.setItem(EXAM_STORAGE_KEY, JSON.stringify([createNewExam({
+    title: 'Existing guest exam', subject: 'Physics', examDate: '2027-01-05', priority: 'normal',
+  })]));
+  const generateContent = vi.fn().mockResolvedValue({
+    text: JSON.stringify({ lessons: [{
+      attemptRef: 'A1', supportQuote: 'at least 5', explanation: '', example: '',
+      mnemonic: 'Picture a gate with a floor line that lets the boundary value in.',
+      question: 'What inequality includes 5 and all larger x values?',
+    }] }),
+    inferenceSource: 'in_cloud',
+  });
+  const createRequest = vi.spyOn(firebaseAIClient, 'createRequest')
+    .mockReturnValue({ generateContent, initializeDeviceModel: vi.fn() });
+  vi.spyOn(firebaseAIClient, 'getDeviceAvailability').mockResolvedValue('unsupported');
+  const readStorage = () => Object.fromEntries(
+    Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)]),
+  );
+
+  await act(async () => root.render(<App />));
+  const saved = readStorage();
+  await click('Try Interactive Demo');
+  expect(container.querySelector('h1')?.textContent).toBe('Sample Study Deck');
+  expect(container.querySelector('.game-stage-header__counter')?.textContent).toBe('Card 1 of 2');
+  expect(container.textContent).not.toContain('Existing guest exam');
+
+  async function answerCard(term: string) {
+    await click('Ready to Recall Now');
+    const input = container.querySelector<HTMLInputElement>('#code-recall-input')!;
+    expect(container.querySelector('.game-stage-container')?.textContent).not.toContain(
+      term === 'x > 5' ? 'x ≥ 5' : term,
+    );
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, term);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click('Verify Recall');
+  }
+
+  await answerCard('x > 5');
+  expect(container.querySelector('.game-phase--evaluating')?.textContent).toContain('Missed');
+  await click('Next Recall Card');
+  await answerCard('hypotenuse');
+  expect(container.querySelector('.game-phase--evaluating')?.textContent).toContain('Exact Synaptic Retrieval');
+  expect(container.querySelector('.game-phase--evaluating')?.textContent).not.toContain('XP');
+  await click('View Session Results');
+  await vi.waitFor(() => expect(container.textContent).toContain('Cognitive Memory Coach'));
+  expect(container.querySelector('.game-summary-stats-grid')?.textContent).toContain('50%');
+  expect(container.querySelector('.game-summary-stats-grid')?.textContent).not.toContain('XP');
+  expect(container.textContent).toContain('Deterministic fallback');
+
+  const hybrid = 'Analyze with on-device preference and cloud fallback';
+  await click(hybrid);
+  expect(createRequest).not.toHaveBeenCalled();
+  const consent = container.querySelector<HTMLInputElement>('.ai-coach-consent input')!;
+  await act(async () => consent.click());
+  await click(hybrid);
+  expect(createRequest).toHaveBeenCalledWith('hybrid', expect.any(AbortSignal));
+  expect(generateContent).toHaveBeenCalledOnce();
+  expect(consent.checked).toBe(false);
+  expect(container.textContent).toContain('Cloud (Firebase reported)');
+  await click('Try a follow-up');
+  expect(container.querySelector('[aria-label="Coach practice"]')?.textContent)
+    .toContain('What inequality includes 5 and all larger x values?');
+  await click('Back to coach review');
+
+  await click('Replay 1 to review');
+  expect(container.querySelector('.game-stage-header__counter')?.textContent).toBe('Card 1 of 1');
+  await answerCard('x >= 5');
+  await click('View Session Results');
+  expect(container.querySelector('.game-summary-stats-grid')?.textContent).toContain('100%');
+  await click('Restart Sample Deck');
+  expect(container.querySelector('.game-stage-header__counter')?.textContent).toBe('Card 1 of 2');
+  await click('Exit current game session');
+  expect(container.textContent).toContain('Try Interactive Demo');
+  expect(readStorage()).toEqual(saved);
+  expect(generateContent).toHaveBeenCalledOnce();
+});
 
 describe('guest exit and sign-out ordering', () => {
   const guestFlag = 'recall_quest_auth_guest_active';

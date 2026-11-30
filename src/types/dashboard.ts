@@ -17,7 +17,6 @@ export interface UserProfile {
 export interface StreakInfo {
   currentDays: number;
   bestDays: number;
-  xpMultiplier: string;
   daysActiveThisWeek: { day: string; active: boolean; isToday?: boolean }[];
 }
 

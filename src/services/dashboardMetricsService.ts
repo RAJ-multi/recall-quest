@@ -1,11 +1,17 @@
 import type { DashboardData, RecentActivityItem, WeakTopic } from '../types/dashboard.ts';
 import type { ExamItem } from '../types/exam.ts';
+import type { GameSessionSummary } from '../types/game.ts';
 import type { SrsQueueSummary } from '../types/srs.ts';
 import type { UserAuthProfile } from '../types/auth.ts';
 import type { StudentProfile } from '../types/onboarding.ts';
 import { loadSessionHistory } from './analyticsStorage.ts';
 import { computeOverallAnalytics } from './analyticsCalculator.ts';
 import { getTodayLocalDateString } from '../utils/dateUtils.ts';
+
+function getSessionXp(session: GameSessionSummary): number {
+  if (Number.isFinite(session.totalXp)) return session.totalXp;
+  return session.attempts.reduce((sum, { evaluation }) => sum + (evaluation.xpAwarded || 0), 0);
+}
 
 function formatRelativeTime(isoDate: string): string {
   const diffMs = Date.now() - new Date(isoDate).getTime();
@@ -41,12 +47,7 @@ export function buildLiveDashboardData(
   const { sessions } = loadSessionHistory();
   const analytics = computeOverallAnalytics(sessions, exams);
 
-  // XP & Level derived deterministically from real completed sessions/cards
-  // 10 XP per reviewed card + 25 XP completion bonus per session
-  const totalXp = sessions.reduce(
-    (acc, s) => acc + s.correctCount * 15 + (s.totalCards - s.correctCount) * 5 + 25,
-    0
-  );
+  const totalXp = sessions.reduce((sum, session) => sum + getSessionXp(session), 0);
   const xpPerLevel = 500;
   const level = Math.floor(totalXp / xpPerLevel) + 1;
   const currentXp = totalXp % xpPerLevel;
@@ -55,7 +56,7 @@ export function buildLiveDashboardData(
   const oneWeekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const weeklyXp = sessions
     .filter((s) => new Date(s.endedAt).getTime() >= oneWeekAgoMs)
-    .reduce((acc, s) => acc + s.correctCount * 15 + (s.totalCards - s.correctCount) * 5 + 25, 0);
+    .reduce((sum, session) => sum + getSessionXp(session), 0);
 
   const todayStr = getTodayLocalDateString();
   const todayDayEntry = analytics.daysActiveThisWeek.find((d) => d.dateStr === todayStr);
@@ -71,13 +72,6 @@ export function buildLiveDashboardData(
     : authUser?.isGuest
     ? '@guest'
     : '@scholar';
-
-  const multiplierValue =
-    analytics.currentStreakDays >= 7
-      ? '1.4x Active'
-      : analytics.currentStreakDays >= 3
-      ? '1.2x Active'
-      : '1.0x Base';
 
   const weakTopics: WeakTopic[] = analytics.weakTopics.slice(0, 4).map((w) => ({
     id: w.id,
@@ -97,7 +91,7 @@ export function buildLiveDashboardData(
       type: s.mode === 'voice' ? 'recall_session' : 'game',
       title: `${s.mode === 'voice' ? 'Voice Recall' : 'Code/Type Sprint'} • ${s.examTitle}`,
       details: `${s.totalCards} cards reviewed • ${Math.round(s.accuracyPercentage)}% retrieval score`,
-      xpEarned: s.correctCount * 15 + (s.totalCards - s.correctCount) * 5 + 25,
+      xpEarned: getSessionXp(s),
       timeAgo: formatRelativeTime(s.endedAt),
       accuracy: Math.round(s.accuracyPercentage),
     }));
@@ -127,7 +121,6 @@ export function buildLiveDashboardData(
     streak: {
       currentDays: analytics.currentStreakDays,
       bestDays: analytics.bestStreakDays,
-      xpMultiplier: multiplierValue,
       daysActiveThisWeek: analytics.daysActiveThisWeek.map((d) => ({
         day: d.dayName,
         active: d.isActive,

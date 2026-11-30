@@ -16,6 +16,7 @@ import { MemoryGamesArena } from './components/games/MemoryGamesArena.tsx';
 import { ProgressPage } from './components/progress/ProgressPage.tsx';
 import { SettingsPage } from './components/settings/SettingsPage.tsx';
 import { StudyCoachAssistant } from './components/chat/StudyCoachAssistant.tsx';
+import { InteractiveDemo } from './components/games/InteractiveDemo.tsx';
 import { AuthPage } from './components/auth/AuthPage.tsx';
 import { ResetPasswordView } from './components/auth/ResetPasswordView.tsx';
 import { EmailVerificationNotice } from './components/auth/EmailVerificationNotice.tsx';
@@ -49,6 +50,7 @@ import './App.css';
 function AuthenticatedApp() {
   const { user, signOut, error } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTabId>('dashboard');
+  const [, setSessionRevision] = useState(0);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   // Periodic timestamp hook
@@ -365,6 +367,8 @@ function AuthenticatedApp() {
               preselectedMode={settings.defaultGameMode}
               defaultMemorizeSeconds={settings.defaultMemorizeSeconds}
               initialCustomDeck={customArenaDeck}
+              level={userProfile.level}
+              onSessionSaved={() => setSessionRevision((revision) => revision + 1)}
             />
           )}
 
@@ -453,10 +457,17 @@ function AppRoot() {
   }
 
   if (status === 'unauthenticated') {
-    return <AuthPage />;
+    return <GuestEntry />;
   }
 
   return <StudyWorkspace key={user?.isGuest ? 'guest' : `account:${user?.id}`} />;
+}
+
+function GuestEntry() {
+  const [showDemo, setShowDemo] = useState(false);
+  return showDemo
+    ? <InteractiveDemo onExit={() => setShowDemo(false)} />
+    : <AuthPage onTryDemo={() => setShowDemo(true)} />;
 }
 
 function StudyWorkspace() {

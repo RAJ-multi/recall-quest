@@ -20,9 +20,6 @@ export function MetricCards({ user, streak, metrics }: MetricCardsProps) {
           <div className="metric-card__icon metric-card__icon--flame">
             <FlameIcon size={22} />
           </div>
-          <Badge variant="amber" size="sm">
-            {streak.xpMultiplier}
-          </Badge>
         </div>
 
         <div className="metric-card__body">

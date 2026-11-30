@@ -21,7 +21,6 @@ export const MOCK_DASHBOARD_DATA: DashboardData = {
   streak: {
     currentDays: 12,
     bestDays: 24,
-    xpMultiplier: '1.4x Active',
     daysActiveThisWeek: [
       { day: 'Mon', active: true },
       { day: 'Tue', active: true },

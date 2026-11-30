@@ -37,6 +37,7 @@ interface MemoryGamesArenaProps {
   defaultMemorizeSeconds?: number;
   initialCustomDeck?: RecallChallengeCard[];
   onSessionSaved?: (summary: GameSessionSummary) => void;
+  level: number;
 }
 
 export function MemoryGamesArena({
@@ -48,6 +49,7 @@ export function MemoryGamesArena({
   defaultMemorizeSeconds = 5,
   initialCustomDeck,
   onSessionSaved,
+  level,
 }: MemoryGamesArenaProps) {
   const [selectedMode, setSelectedMode] = useState<GameMode>(preselectedMode ?? 'code');
   const [selectedExamId, setSelectedExamId] = useState<string>(() => {
@@ -67,6 +69,7 @@ export function MemoryGamesArena({
     return initialCustomDeck && initialCustomDeck.length > 0 ? initialCustomDeck : [];
   });
   const [currentSummary, setCurrentSummary] = useState<GameSessionSummary | null>(null);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
   const isSpeechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
   const srsSummary = getSrsQueueSummary();
@@ -95,17 +98,16 @@ export function MemoryGamesArena({
   };
 
   const handleSessionComplete = (summary: GameSessionSummary) => {
-    saveCompletedSession(summary);
-    recordSessionSrsAttempts(summary.attempts);
-    if (onSessionSaved) {
-      onSessionSaved(summary);
+    const saved = saveCompletedSession(summary);
+    if (saved) {
+      const scheduleSaved = recordSessionSrsAttempts(summary.attempts, summary.sessionId);
+      setStorageWarning(scheduleSaved ? null : 'Results and XP were saved, but the review schedule could not be updated.');
+      onSessionSaved?.(summary);
+    } else {
+      setStorageWarning('Results, XP and review schedule changes could not be saved.');
     }
     setCurrentSummary(summary);
     setGameState('summary');
-  };
-
-  const handleReplayMissed = (missedCards: RecallChallengeCard[]) => {
-    handleLaunchGame(missedCards);
   };
 
   // If currently active in a game session
@@ -137,7 +139,9 @@ export function MemoryGamesArena({
     return (
       <GameSessionSummaryView
         summary={currentSummary}
-        onReplayMissed={handleReplayMissed}
+        level={level}
+        storageWarning={storageWarning}
+        onReplayReview={handleLaunchGame}
         onStartNewSession={() => setGameState('lobby')}
         onReturnToLobby={() => setGameState('lobby')}
       />
@@ -245,8 +249,7 @@ export function MemoryGamesArena({
           </p>
           <div className="arena-mode-card__features">
             <span className="arena-mode-card__pill">• 3s-8s Timed Flash</span>
-            <span className="arena-mode-card__pill">• Levenshtein Diff</span>
-            <span className="arena-mode-card__pill">• Streak Multiplier</span>
+            <span className="arena-mode-card__pill">• Answer Comparison</span>
           </div>
         </div>
 
@@ -279,7 +282,7 @@ export function MemoryGamesArena({
           <div className="arena-mode-card__features">
             <span className="arena-mode-card__pill">• Web Speech API</span>
             <span className="arena-mode-card__pill">• Live Waveform</span>
-            <span className="arena-mode-card__pill">• Phonetic Tolerance</span>
+            <span className="arena-mode-card__pill">• Transcript Review</span>
           </div>
         </div>
       </div>

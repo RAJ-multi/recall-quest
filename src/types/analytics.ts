@@ -12,6 +12,7 @@ export interface ConceptMasteryRecord {
   topicTitle: string;
   totalAttempts: number;
   correctAttempts: number;
+  creditedAttempts: number;
   exactAttempts: number;
   consecutiveSuccesses: number;
   lastAttemptCorrect: boolean;

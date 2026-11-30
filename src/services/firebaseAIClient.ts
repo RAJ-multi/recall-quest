@@ -10,7 +10,7 @@ import {
   type AI,
   type SchemaRequest,
 } from 'firebase/ai';
-import type { MemoryCoachInferenceSource } from '../types/game.ts';
+import type { CoachLessonDraft, MemoryCoachInferenceSource } from '../types/game.ts';
 
 export type CoachInferenceMode = 'hybrid' | 'on-device';
 
@@ -50,35 +50,24 @@ export interface FirebaseCoachClient {
   getDeviceAvailability(): Promise<DeviceModelAvailability>;
 }
 
-const insightSchema: SchemaRequest = {
+const lessonFields = {
+  attemptRef: { type: SchemaType.STRING },
+  explanation: { type: SchemaType.STRING },
+  example: { type: SchemaType.STRING },
+  mnemonic: { type: SchemaType.STRING },
+  question: { type: SchemaType.STRING },
+  supportQuote: { type: SchemaType.STRING },
+} satisfies Record<keyof CoachLessonDraft, SchemaRequest>;
+
+const lessonSchema: SchemaRequest = {
   type: SchemaType.OBJECT,
   properties: {
-    patternSummary: { type: SchemaType.STRING },
-    recurringMistakes: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
-    suggestedTechniques: {
+    lessons: {
       type: SchemaType.ARRAY,
-      items: {
-        type: SchemaType.OBJECT,
-        properties: {
-          technique: {
-            type: SchemaType.STRING,
-            enum: ['acronym', 'loci', 'chunking', 'phonetic', 'association'],
-          },
-          name: { type: SchemaType.STRING },
-          description: { type: SchemaType.STRING },
-          appliedExample: { type: SchemaType.STRING },
-        },
-        required: ['technique', 'name', 'description', 'appliedExample'],
-      },
+      items: { type: SchemaType.OBJECT, properties: lessonFields, required: Object.keys(lessonFields) },
     },
-    recommendedNextStep: { type: SchemaType.STRING },
   },
-  required: [
-    'patternSummary',
-    'recurringMistakes',
-    'suggestedTechniques',
-    'recommendedNextStep',
-  ],
+  required: ['lessons'],
 };
 
 function readFirebaseConfig() {
@@ -194,7 +183,7 @@ class FirebaseAIClientImpl implements FirebaseCoachClient {
       mode: mode === 'hybrid' ? InferenceMode.PREFER_ON_DEVICE : InferenceMode.ONLY_ON_DEVICE,
       onDeviceParams: {
         createOptions: { signal },
-        promptOptions: { responseConstraint: insightSchema },
+        promptOptions: { responseConstraint: lessonSchema },
       },
     });
 
@@ -209,7 +198,7 @@ class FirebaseAIClientImpl implements FirebaseCoachClient {
           contents: [{ role: 'user', parts: [{ type: 'text', text: prompt }] }],
           generationConfig: {
             responseMimeType: 'application/json',
-            responseSchema: insightSchema,
+            responseSchema: lessonSchema,
           },
         }, { signal });
 

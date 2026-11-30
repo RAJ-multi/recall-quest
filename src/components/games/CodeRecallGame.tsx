@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { RecallChallengeCard, RecallAttempt, GameSessionSummary } from '../../types/game.ts';
-import { evaluateRecallAnswer } from '../../services/recallEvaluator.ts';
+import { evaluateRecallAnswer, getConcealedRecallPrompt, getRecallGrade, summarizeRecallAttempts } from '../../services/recallEvaluator.ts';
 import { soundEffects } from '../../services/soundEffectsService.ts';
 import { Card } from '../common/Card.tsx';
 import { Badge } from '../common/Badge.tsx';
@@ -19,6 +19,7 @@ import {
 interface CodeRecallGameProps {
   deck: RecallChallengeCard[];
   memorizeSeconds: number;
+  showXp?: boolean;
   onSessionComplete: (summary: GameSessionSummary) => void;
   onCancel: () => void;
 }
@@ -28,6 +29,7 @@ interface CodeRecallCardViewProps {
   cardIndex: number;
   totalCards: number;
   memorizeSeconds: number;
+  showXp: boolean;
   onCardAttempt: (attempt: RecallAttempt) => void;
 }
 
@@ -38,6 +40,7 @@ function CodeRecallCardView({
   cardIndex,
   totalCards,
   memorizeSeconds,
+  showXp,
   onCardAttempt,
 }: CodeRecallCardViewProps) {
   const [step, setStep] = useState<StepState>('memorizing');
@@ -70,18 +73,17 @@ function CodeRecallCardView({
     setCardRecallStartTime(Date.now());
   };
 
-  const handleSubmitRecall = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const handleSubmitRecall = (response: string) => {
     if (step !== 'recalling') return;
 
     const timeSpentMs = Math.max(500, Date.now() - (cardRecallStartTime || Date.now()));
-    const evaluation = evaluateRecallAnswer(card.term, userTyped, 'code');
+    const evaluation = evaluateRecallAnswer(card.term, response, 'code');
 
     const resultAttempt: RecallAttempt = {
       cardId: card.id,
       card,
       expectedTerm: card.term,
-      userResponse: userTyped,
+      userResponse: response,
       mode: 'code',
       evaluation,
       timeSpentMs,
@@ -90,7 +92,7 @@ function CodeRecallCardView({
 
     setAttempt(resultAttempt);
     setStep('evaluating');
-    if (evaluation.isCorrect) {
+    if (evaluation.grade !== 'missed') {
       soundEffects.playSuccess();
     } else {
       soundEffects.playError();
@@ -115,6 +117,7 @@ function CodeRecallCardView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   });
 
+  const grade = attempt && getRecallGrade(attempt.evaluation);
   const memorizeRatio = (secondsLeft / memorizeSeconds) * 100;
 
   return (
@@ -171,7 +174,10 @@ function CodeRecallCardView({
 
       {/* Phase 2: Recall by Typing */}
       {step === 'recalling' && (
-        <form className="game-phase game-phase--recall" onSubmit={handleSubmitRecall}>
+        <form className="game-phase game-phase--recall" onSubmit={(event) => {
+          event.preventDefault();
+          handleSubmitRecall(userTyped);
+        }}>
           <div className="game-phase__badge-strip">
             <span className="game-phase__badge game-phase__badge--recall">
               <KeyboardIcon size={14} /> Active Recall Phase
@@ -181,7 +187,7 @@ function CodeRecallCardView({
 
           <div className="game-phase__prompt">
             <span className="text-muted-label">Recall Prompt</span>
-            <p className="game-phase__prompt-text">{card.prompt}</p>
+            <p className="game-phase__prompt-text">{getConcealedRecallPrompt(card)}</p>
           </div>
 
           <div className="game-concept-hidden-box">
@@ -221,7 +227,7 @@ function CodeRecallCardView({
             <button
               type="button"
               className="btn btn--ghost btn--sm"
-              onClick={() => handleSubmitRecall()}
+              onClick={() => handleSubmitRecall('')}
             >
               I Don&apos;t Remember (Give Up)
             </button>
@@ -233,17 +239,17 @@ function CodeRecallCardView({
       {step === 'evaluating' && attempt && (
         <div className="game-phase game-phase--evaluating">
           <div className="game-phase__badge-strip">
-            {attempt.evaluation.isExact ? (
+            {grade === 'correct' ? (
               <Badge variant="emerald" icon={<CheckIcon size={14} />}>
-                Exact Synaptic Retrieval (+{attempt.evaluation.xpAwarded} XP)
+                Exact Synaptic Retrieval{showXp && ` (+${attempt.evaluation.xpAwarded} XP)`}
               </Badge>
-            ) : attempt.evaluation.isCorrect ? (
+            ) : grade === 'partial' ? (
               <Badge variant="amber" icon={<ZapIcon size={14} />}>
-                Near-Miss / Partial Match ({attempt.evaluation.accuracyPercentage}%) (+{attempt.evaluation.xpAwarded} XP)
+                Partial Match ({attempt.evaluation.accuracyPercentage}% credit){showXp && ` (+${attempt.evaluation.xpAwarded} XP)`}
               </Badge>
             ) : (
               <Badge variant="rose" icon={<XIcon size={14} />}>
-                Retrieval Lapsed (Expected Target Concealed)
+                Missed
               </Badge>
             )}
             <span className="text-muted-tiny">
@@ -263,7 +269,7 @@ function CodeRecallCardView({
               <span className="text-muted-label">Your Typed Input:</span>
               <p
                 className={`game-eval-comparison__term ${
-                  attempt.evaluation.isCorrect
+                  grade !== 'missed'
                     ? 'game-eval-comparison__term--correct'
                     : 'game-eval-comparison__term--incorrect'
                 }`}
@@ -274,7 +280,7 @@ function CodeRecallCardView({
           </div>
 
           {/* Character & Word Diff Visualization */}
-          {!attempt.evaluation.isExact && (
+          {grade !== 'correct' && (
             <div className="game-diff-breakdown">
               <span className="text-muted-label">Precision Analysis:</span>
               <div className="game-diff-chips" aria-label="Visual character match breakdown">
@@ -318,6 +324,7 @@ function CodeRecallCardView({
 export function CodeRecallGame({
   deck,
   memorizeSeconds,
+  showXp = true,
   onSessionComplete,
   onCancel,
 }: CodeRecallGameProps) {
@@ -335,11 +342,6 @@ export function CodeRecallGame({
       setCurrentIndex((prev) => prev + 1);
     } else {
       // Finished session
-      const correctCount = nextAttempts.filter((a) => a.evaluation.isCorrect).length;
-      const totalXp = nextAttempts.reduce((sum, a) => sum + a.evaluation.xpAwarded, 0);
-      const accuracyPercentage = Math.round((correctCount / nextAttempts.length) * 100);
-      const missedCards = nextAttempts.filter((a) => !a.evaluation.isExact).map((a) => a.card);
-
       const summary: GameSessionSummary = {
         sessionId: `session-code-${Date.now()}`,
         mode: 'code',
@@ -350,12 +352,7 @@ export function CodeRecallGame({
         topicTitle: currentCard.topicTitle,
         startedAt: new Date(sessionStartTime).toISOString(),
         endedAt: new Date().toISOString(),
-        totalCards: nextAttempts.length,
-        correctCount,
-        accuracyPercentage,
-        totalXp,
-        attempts: nextAttempts,
-        missedCards,
+        ...summarizeRecallAttempts(nextAttempts),
       };
 
       onSessionComplete(summary);
@@ -373,7 +370,7 @@ export function CodeRecallGame({
             Code Recall Arena
           </Badge>
           <span className="game-stage-header__exam-label">
-            {currentCard.subject} • {currentCard.topicTitle}
+            Recall session
           </span>
         </div>
         <div className="game-stage-header__actions">
@@ -402,6 +399,7 @@ export function CodeRecallGame({
         cardIndex={currentIndex}
         totalCards={deck.length}
         memorizeSeconds={memorizeSeconds}
+        showXp={showXp}
         onCardAttempt={handleCardAttempt}
       />
     </div>

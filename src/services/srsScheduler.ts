@@ -19,6 +19,13 @@ export function getConceptKey(examId: string, topicId: string, term: string): st
  * Maps a recall evaluation and time taken into an SM-2 Grade (0 to 5).
  */
 export function calculateSrsGrade(evaluation: EvaluationResult, timeSpentMs: number): SrsGrade {
+  if ('grade' in evaluation) {
+    if (evaluation.grade === 'correct') return timeSpentMs <= 8000 ? 5 : 4;
+    if (evaluation.grade === 'partial') return 3;
+    return evaluation.reason === 'blank' ? 0 : 1;
+  }
+
+  // Keep existing grades when rebuilding a schedule from older sessions.
   if (!evaluation.isCorrect) {
     if (!evaluation.normalizedActual || evaluation.normalizedActual.trim().length === 0) {
       return 0; // Blank or gave up
@@ -169,7 +176,7 @@ export function calculateNextSchedule(
  * Hydrates the SRS schedule from past session history if the SRS storage is empty.
  * Guarantees existing users from Milestones 1-4 immediately see real scheduled reviews!
  */
-export function hydrateSrsFromHistoryIfEmpty(): Record<string, ConceptScheduleRecord> {
+export function hydrateSrsFromHistoryIfEmpty(excludedSessionId?: string): Record<string, ConceptScheduleRecord> {
   const current = loadSrsRecords();
   if (Object.keys(current.records).length > 0) {
     return current.records;
@@ -188,6 +195,7 @@ export function hydrateSrsFromHistoryIfEmpty(): Record<string, ConceptScheduleRe
   const updatedRecords: Record<string, ConceptScheduleRecord> = {};
 
   for (const session of sortedSessions) {
+    if (session.sessionId === excludedSessionId) continue;
     const sessionDate = new Date(session.startedAt);
     for (const attempt of session.attempts) {
       const key = getConceptKey(attempt.card.examId, attempt.card.topicId, attempt.expectedTerm);
@@ -197,17 +205,17 @@ export function hydrateSrsFromHistoryIfEmpty(): Record<string, ConceptScheduleRe
     }
   }
 
-  saveSrsRecords(updatedRecords);
+  if (!excludedSessionId) saveSrsRecords(updatedRecords);
   return updatedRecords;
 }
 
 /**
  * Processes completed recall attempts from a game session and saves updated schedules.
  */
-export function recordSessionSrsAttempts(attempts: RecallAttempt[]): boolean {
+export function recordSessionSrsAttempts(attempts: RecallAttempt[], sessionId: string): boolean {
   if (!attempts || attempts.length === 0) return true;
 
-  const currentRecords = hydrateSrsFromHistoryIfEmpty();
+  const currentRecords = hydrateSrsFromHistoryIfEmpty(sessionId);
   const now = new Date();
 
   for (const attempt of attempts) {

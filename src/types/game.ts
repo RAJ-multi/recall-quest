@@ -22,10 +22,10 @@ export interface DiffSegment {
   value: string;
 }
 
-export interface EvaluationResult {
-  isCorrect: boolean;
-  isExact: boolean;
-  isPartial: boolean;
+export type RecallGrade = 'correct' | 'partial' | 'missed';
+export type RecallReason = 'match' | 'spelling' | 'blank' | 'negation' | 'number' | 'symbol' | 'mismatch';
+
+interface EvaluationDetails {
   accuracyPercentage: number;
   normalizedExpected: string;
   normalizedActual: string;
@@ -33,6 +33,15 @@ export interface EvaluationResult {
   feedbackMessage: string;
   xpAwarded: number;
 }
+
+export type GradedRecallResult = EvaluationDetails & { grade: RecallGrade; reason: RecallReason };
+
+// Sessions saved before grade and reason were recorded.
+export type EvaluationResult = GradedRecallResult | (EvaluationDetails & {
+  isCorrect: boolean;
+  isExact: boolean;
+  isPartial: boolean;
+});
 
 export interface RecallAttempt {
   cardId: string;
@@ -57,41 +66,45 @@ export interface GameSessionSummary {
   endedAt: string;
   totalCards: number;
   correctCount: number;
+  partialCount?: number;
   accuracyPercentage: number;
   totalXp: number;
   attempts: RecallAttempt[];
   missedCards: RecallChallengeCard[];
 }
 
-export interface MnemonicTechnique {
-  technique: 'acronym' | 'loci' | 'chunking' | 'phonetic' | 'association';
-  name: string;
-  description: string;
-  appliedExample: string;
+export interface CoachLessonDraft {
+  attemptRef: string;
+  explanation: string;
+  example: string;
+  mnemonic: string;
+  question: string;
+  supportQuote: string;
 }
 
-export interface AiMemoryCoachInsight {
-  patternSummary: string;
-  recurringMistakes: string[];
-  suggestedTechniques: MnemonicTechnique[];
-  recommendedNextStep: string;
+export interface MemoryCoachLesson {
+  attemptRef: string;
+  attempt: RecallAttempt;
+  explanation: string;
+  example: string;
+  mnemonic: string;
+  challenge: { question: string; kind: 'follow-up' | 'retry'; source: 'ai' | 'rule-based' };
+  revisionReason: string;
+  source: 'ai' | 'rule-based' | 'mixed';
 }
 
 export type MemoryCoachInferenceSource = 'on_device' | 'in_cloud';
 
-export type MemoryCoachResponse =
+export type MemoryCoachResponse = { lessons: MemoryCoachLesson[]; statusMessage: string } & (
   | {
       provider: 'rule-based-engine';
-      insight: AiMemoryCoachInsight;
-      statusMessage: string;
       inferenceSource?: never;
     }
   | {
       provider: 'firebase-ai-logic';
-      insight: AiMemoryCoachInsight;
-      statusMessage: string;
       inferenceSource?: MemoryCoachInferenceSource;
-    };
+    }
+);
 
 export type SpeechRecognitionStatus = 'unsupported' | 'idle' | 'listening' | 'processing' | 'error';
 

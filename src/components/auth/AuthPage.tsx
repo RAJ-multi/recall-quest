@@ -11,7 +11,7 @@ import {
 
 type AuthView = 'login' | 'register' | 'forgot_password';
 
-export function AuthPage() {
+export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
   const {
     signInWithEmail,
     signUpWithEmail,
@@ -204,6 +204,9 @@ export function AuthPage() {
           </div>
           <h1 className="auth-brand-title">RECALL QUEST</h1>
           <p className="auth-brand-tagline">Mastery Engine • Cognitive Science Spaced Repetition</p>
+          <button type="button" className="btn btn--primary auth-interactive-demo-btn" onClick={onTryDemo}>
+            Try Interactive Demo
+          </button>
         </div>
 
         {/* Global Error or Notice Alerts */}

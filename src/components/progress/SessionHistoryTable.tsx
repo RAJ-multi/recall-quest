@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { GameSessionSummary, GameMode } from '../../types/game.ts';
+import { getRecallGrade } from '../../services/recallEvaluator.ts';
 import { Card } from '../common/Card.tsx';
 import { Badge } from '../common/Badge.tsx';
 import {
@@ -177,11 +178,11 @@ export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
                             {attempt.userResponse || <em className="text-muted">(Blank)</em>}
                           </span>
                           <span className="attempt-badge">
-                            {attempt.evaluation.isExact ? (
+                            {getRecallGrade(attempt.evaluation) === 'correct' ? (
                               <Badge variant="emerald" size="sm" icon={<CheckIcon size={10} />}>
                                 Exact
                               </Badge>
-                            ) : attempt.evaluation.isCorrect ? (
+                            ) : getRecallGrade(attempt.evaluation) === 'partial' ? (
                               <Badge variant="amber" size="sm" icon={<ZapIcon size={10} />}>
                                 Partial
                               </Badge>

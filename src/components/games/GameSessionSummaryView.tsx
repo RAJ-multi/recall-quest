@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import type { GameSessionSummary, RecallChallengeCard } from '../../types/game.ts';
+import { getRecallGrade, getReviewAttempts } from '../../services/recallEvaluator.ts';
 import { Card } from '../common/Card.tsx';
 import { Badge } from '../common/Badge.tsx';
 import { ProgressBar } from '../common/ProgressBar.tsx';
@@ -21,19 +22,28 @@ const AiCoachPanel = lazy(() => import('./AiCoachPanel.tsx').then((module) => ({
   default: module.AiCoachPanel,
 })));
 
-interface GameSessionSummaryViewProps {
+type GameSessionSummaryViewProps = {
   summary: GameSessionSummary;
-  onReplayMissed: (missedCards: RecallChallengeCard[]) => void;
+  storageWarning: string | null;
+  onReplayReview: (cards: RecallChallengeCard[]) => void;
   onStartNewSession: () => void;
   onReturnToLobby: () => void;
+} & ({ isDemo: true; level?: never } | { isDemo?: false; level: number });
+
+export function GameSessionSummaryView(props: GameSessionSummaryViewProps) {
+  return <SessionSummary key={props.summary.sessionId} {...props} />;
 }
 
-export function GameSessionSummaryView({
+function SessionSummary({
   summary,
-  onReplayMissed,
+  level,
+  isDemo = false,
+  storageWarning,
+  onReplayReview,
   onStartNewSession,
   onReturnToLobby,
 }: GameSessionSummaryViewProps) {
+  const [practicing, setPracticing] = useState(false);
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
 
   const durationSec = Math.max(
@@ -45,12 +55,13 @@ export function GameSessionSummaryView({
     setExpandedCardId((prev) => (prev === cardId ? null : cardId));
   };
 
-  const hasMissedCards = summary.missedCards && summary.missedCards.length > 0;
+  const reviewCards = getReviewAttempts(summary.attempts).map(({ card }) => card);
+  const missedCount = summary.totalCards - summary.correctCount - (summary.partialCount ?? 0);
 
   return (
     <div className="game-summary-view">
       {/* Top Victory / Completion Banner */}
-      <Card variant="highlight" className="game-summary-hero">
+      {!practicing && <Card variant="highlight" className="game-summary-hero">
         <div className="game-summary-hero__inner">
           <div className="game-summary-hero__badge-row">
             <Badge variant="violet" icon={<TrophyIcon size={14} />}>
@@ -73,26 +84,28 @@ export function GameSessionSummaryView({
           </p>
 
           {/* Quick Metrics Bar */}
-          <div className="game-summary-stats-grid">
+          <div className={`game-summary-stats-grid${isDemo ? ' game-summary-stats-grid--demo' : ''}`}>
             <div className="game-summary-stat-card">
               <span className="game-summary-stat-val text-violet">{summary.accuracyPercentage}%</span>
               <span className="game-summary-stat-lbl">Accuracy</span>
               <ProgressBar value={summary.accuracyPercentage} height={4} variant={summary.accuracyPercentage >= 80 ? 'emerald' : 'violet'} />
             </div>
 
-            <div className="game-summary-stat-card">
-              <span className="game-summary-stat-val text-amber">+{summary.totalXp} XP</span>
-              <span className="game-summary-stat-lbl">Quest Experience</span>
-              <span className="text-muted-tiny">Added to Level 14</span>
-            </div>
+            {!isDemo && (
+              <div className="game-summary-stat-card">
+                <span className="game-summary-stat-val text-amber">+{summary.totalXp} XP</span>
+                <span className="game-summary-stat-lbl">Quest Experience</span>
+                <span className="text-muted-tiny">Level {level}</span>
+              </div>
+            )}
 
             <div className="game-summary-stat-card">
               <span className="game-summary-stat-val text-emerald">
                 {summary.correctCount} / {summary.totalCards}
               </span>
-              <span className="game-summary-stat-lbl">Mastered Concepts</span>
+              <span className="game-summary-stat-lbl">Correct Answers</span>
               <span className="text-muted-tiny">
-                {summary.totalCards - summary.correctCount} missed
+                {summary.partialCount !== undefined && `${summary.partialCount} partial · `}{missedCount} missed
               </span>
             </div>
 
@@ -103,25 +116,27 @@ export function GameSessionSummaryView({
             </div>
           </div>
 
+          {storageWarning && <p role="alert">{storageWarning}</p>}
+
           {/* Primary Action Buttons */}
           <div className="game-summary-action-row">
-            {hasMissedCards && (
+            {reviewCards.length > 0 && (
               <button
                 type="button"
                 className="btn btn--primary btn--lg"
-                onClick={() => onReplayMissed(summary.missedCards)}
+                onClick={() => onReplayReview(reviewCards)}
               >
                 <RotateCcwIcon size={18} />
-                <span>Replay {summary.missedCards.length} Missed Concepts</span>
+                <span>Replay {reviewCards.length} to review</span>
               </button>
             )}
 
             <button
               type="button"
-              className={hasMissedCards ? 'btn btn--outline' : 'btn btn--primary btn--lg'}
+              className={reviewCards.length ? 'btn btn--outline' : 'btn btn--primary btn--lg'}
               onClick={onStartNewSession}
             >
-              <span>Play Another Deck</span>
+              <span>{isDemo ? 'Restart Sample Deck' : 'Play Another Deck'}</span>
               <ArrowRightIcon size={18} />
             </button>
 
@@ -130,19 +145,19 @@ export function GameSessionSummaryView({
               className="btn btn--ghost"
               onClick={onReturnToLobby}
             >
-              Return to Arena Lobby
+              {isDemo ? 'Exit Demo' : 'Return to Arena Lobby'}
             </button>
           </div>
         </div>
-      </Card>
+      </Card>}
 
       {/* Embedded session memory coach. Its AI SDK code loads only with the session summary. */}
       <Suspense fallback={<div className="ai-coach-loading" role="status">Loading session coach…</div>}>
-        <AiCoachPanel key={summary.sessionId} summary={summary} />
+        <AiCoachPanel summary={summary} onPracticeChange={setPracticing} />
       </Suspense>
 
       {/* Detailed Card Breakdown List */}
-      <Card
+      {!practicing && <Card
         title="Card-by-Card Recall Breakdown"
         subtitle="Review what was presented versus your submitted retrieval"
         icon={<CheckCircleIcon size={20} />}
@@ -153,14 +168,15 @@ export function GameSessionSummaryView({
           {summary.attempts.map((attempt, idx) => {
             const isExpanded = expandedCardId === attempt.cardId;
             const evalRes = attempt.evaluation;
+            const grade = getRecallGrade(evalRes);
 
             return (
               <li
                 key={attempt.cardId || idx}
                 className={`game-summary-attempt-item ${
-                  evalRes.isExact
+                  grade === 'correct'
                     ? 'game-summary-attempt-item--exact'
-                    : evalRes.isCorrect
+                    : grade === 'partial'
                     ? 'game-summary-attempt-item--partial'
                     : 'game-summary-attempt-item--incorrect'
                 }`}
@@ -173,9 +189,9 @@ export function GameSessionSummaryView({
                   aria-expanded={isExpanded}
                 >
                   <div className="game-summary-attempt-item__status-icon">
-                    {evalRes.isExact ? (
+                    {grade === 'correct' ? (
                       <CheckIcon size={16} />
-                    ) : evalRes.isCorrect ? (
+                    ) : grade === 'partial' ? (
                       <ZapIcon size={16} />
                     ) : (
                       <XIcon size={16} />
@@ -188,10 +204,10 @@ export function GameSessionSummaryView({
                   </div>
 
                   <div className="game-summary-attempt-item__badges">
-                    {evalRes.isExact ? (
+                    {grade === 'correct' ? (
                       <Badge variant="emerald" size="sm">Exact 100%</Badge>
-                    ) : evalRes.isCorrect ? (
-                      <Badge variant="amber" size="sm">Partial {evalRes.accuracyPercentage}%</Badge>
+                    ) : grade === 'partial' ? (
+                      <Badge variant="amber" size="sm">Partial{'grade' in evalRes ? ' (50% credit)' : ''}</Badge>
                     ) : (
                       <Badge variant="rose" size="sm">Missed</Badge>
                     )}
@@ -211,13 +227,13 @@ export function GameSessionSummaryView({
 
                       <div>
                         <span className="text-muted-label">Your Retrieval ({attempt.mode === 'code' ? 'Typed' : 'Spoken'}):</span>
-                        <p className={evalRes.isCorrect ? 'text-amber' : 'text-rose'}>
+                        <p className={grade === 'correct' ? 'text-emerald' : grade === 'partial' ? 'text-amber' : 'text-rose'}>
                           {attempt.userResponse || <em className="text-muted">(Blank attempt)</em>}
                         </p>
                       </div>
                     </div>
 
-                    {!evalRes.isExact && evalRes.diffSegments.length > 0 && (
+                    {grade !== 'correct' && evalRes.diffSegments.length > 0 && (
                       <div className="game-summary-attempt-diff">
                         <span className="text-muted-label">Precision Analysis:</span>
                         <div className="game-diff-chips">
@@ -236,7 +252,7 @@ export function GameSessionSummaryView({
                     <div className="game-summary-attempt-feedback">
                       <span className="text-muted-tiny">{evalRes.feedbackMessage}</span>
                       <span className="text-muted-tiny">
-                        • Time: {(attempt.timeSpentMs / 1000).toFixed(1)}s • XP: +{evalRes.xpAwarded}
+                        • Time: {(attempt.timeSpentMs / 1000).toFixed(1)}s{!isDemo && ` • XP: +${evalRes.xpAwarded}`}
                       </span>
                     </div>
                   </div>
@@ -245,7 +261,7 @@ export function GameSessionSummaryView({
             );
           })}
         </ul>
-      </Card>
+      </Card>}
     </div>
   );
 }

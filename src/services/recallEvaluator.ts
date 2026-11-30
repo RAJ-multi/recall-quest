@@ -1,58 +1,66 @@
-import type { EvaluationResult, DiffSegment, GameMode } from '../types/game.ts';
+import type {
+  DiffSegment, EvaluationResult, GameMode, GameSessionSummary, GradedRecallResult,
+  RecallAttempt, RecallChallengeCard, RecallGrade, RecallReason,
+} from '../types/game.ts';
+
+const negations = /\b(?:no|not|never|none|neither|nor|without|cannot|non(?=-)|\w+n't)\b/g;
+const numbers = /\p{N}+(?:[.,]\p{N}+)?/gu;
+const symbols = /[^\p{L}\p{M}\p{N}\s]/gu;
+const word = /^\p{L}[\p{L}\p{M}]*$/u;
 
 /**
  * Normalizes text for comparison by trimming, lowercasing,
  * converting multiple spaces to a single space, and normalizing quotes.
  */
-export function normalizeText(text: string): string {
-  if (!text) return '';
-  return text
-    .toLowerCase()
+function normalizeText(text: string): string {
+  const normalized = text.normalize('NFC')
     .trim()
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/[^\w\s-]/g, '') // remove trailing punctuation like commas, periods, parens
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/−/g, '-')
+    .replace(/>=/g, '≥')
+    .replace(/<=/g, '≤')
+    .replace(/!=/g, '≠')
     .replace(/\s+/g, ' ');
+
+  // A sentence-ending period is optional for ordinary words. Keep technical punctuation.
+  if (/^[\p{L}\p{M}]+(?:[ '-][\p{L}\p{M}]+)*\.?$/u.test(normalized)) {
+    return normalized.toLowerCase().replace(/\.$/, '');
+  }
+
+  // Keep whitespace between adjacent operators, where it can distinguish tokens.
+  return normalized
+    .replace(/(?<=[\p{L}\p{M}\p{N})\]]) +(?=[<>=≤≥≠+*/^×÷-])/gu, '')
+    .replace(/(?<=[<>=≤≥≠+*/^×÷-]) +(?=[\p{L}\p{M}\p{N}(]|\[)/gu, '');
 }
 
-/**
- * Calculates the Levenshtein distance between two normalized strings.
- */
-export function calculateLevenshteinDistance(a: string, b: string): number {
-  const m = a.length;
-  const n = b.length;
-  if (m === 0) return n;
-  if (n === 0) return m;
+function looksLikeTypo(expected: string, actual: string): boolean {
+  const expectedWords = expected.split(' ');
+  const actualWords = actual.split(' ');
+  if (expectedWords.length !== actualWords.length) return false;
 
-  // Use single-row dynamic programming for memory efficiency
-  let prevRow = new Array<number>(n + 1);
-  let currRow = new Array<number>(n + 1);
+  const differences = expectedWords.flatMap((term, index) =>
+    term === actualWords[index] ? [] : [[term, actualWords[index]]]
+  );
+  if (differences.length !== 1) return false;
 
-  for (let j = 0; j <= n; j++) {
-    prevRow[j] = j;
+  const [target, response] = differences[0];
+  if (!word.test(target) || !word.test(response)) return false;
+  const a = [...target];
+  const b = [...response];
+  if (Math.min(a.length, b.length) < 5 || a[0] !== b[0] || a.at(-1) !== b.at(-1)) return false;
+
+  // Accept one internal omission, insertion, or adjacent transposition. Substituting
+  // letters can produce a different valid term, so similarity alone earns no credit.
+  const firstDifference = a.findIndex((letter, index) => letter !== b[index]);
+  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  if (longer.length === shorter.length + 1) {
+    return shorter.slice(firstDifference).join('') === longer.slice(firstDifference + 1).join('');
   }
-
-  for (let i = 1; i <= m; i++) {
-    currRow[0] = i;
-    const charA = a[i - 1];
-
-    for (let j = 1; j <= n; j++) {
-      const charB = b[j - 1];
-      const cost = charA === charB ? 0 : 1;
-      currRow[j] = Math.min(
-        prevRow[j] + 1, // deletion
-        currRow[j - 1] + 1, // insertion
-        prevRow[j - 1] + cost // substitution
-      );
-    }
-
-    // Swap rows
-    const temp = prevRow;
-    prevRow = currRow;
-    currRow = temp;
-  }
-
-  return prevRow[n];
+  return a.length === b.length &&
+    a[firstDifference] === b[firstDifference + 1] &&
+    a[firstDifference + 1] === b[firstDifference] &&
+    a.slice(firstDifference + 2).join('') === b.slice(firstDifference + 2).join('');
 }
 
 /**
@@ -130,92 +138,100 @@ export function evaluateRecallAnswer(
   expected: string,
   userResponse: string,
   mode: GameMode
-): EvaluationResult {
+): GradedRecallResult {
   const normExpected = normalizeText(expected);
   const normActual = normalizeText(userResponse);
 
-  if (!normActual) {
-    return {
-      isCorrect: false,
-      isExact: false,
-      isPartial: false,
-      accuracyPercentage: 0,
-      normalizedExpected: normExpected,
-      normalizedActual: '',
-      diffSegments: [{ type: 'delete', value: expected }],
-      feedbackMessage: 'No response submitted. The correct concept was concealed.',
-      xpAwarded: 5,
-    };
-  }
-
-  if (normExpected === normActual) {
-    return {
-      isCorrect: true,
-      isExact: true,
-      isPartial: false,
-      accuracyPercentage: 100,
-      normalizedExpected: normExpected,
-      normalizedActual: normActual,
-      diffSegments: [{ type: 'match', value: userResponse }],
-      feedbackMessage:
-        mode === 'voice'
-          ? 'Spot-on vocal retrieval! Crisp pronunciation and exact recall.'
-          : 'Flawless recall! Exact synaptic match.',
-      xpAwarded: mode === 'voice' ? 60 : 50,
-    };
-  }
-
-  const distance = calculateLevenshteinDistance(normExpected, normActual);
-  const maxLen = Math.max(normExpected.length, normActual.length);
-  const similarity = Math.max(0, Math.round((1 - distance / maxLen) * 100));
-
-  const diffSegments = generateDiffSegments(normExpected, normActual);
-
-  // Mode thresholds: voice recognition allows a slightly higher phonetic margin of error
-  const correctThreshold = mode === 'voice' ? 75 : 85;
-  const partialThreshold = mode === 'voice' ? 60 : 70;
-
-  if (similarity >= correctThreshold) {
-    return {
-      isCorrect: true,
-      isExact: false,
-      isPartial: true,
-      accuracyPercentage: similarity,
-      normalizedExpected: normExpected,
-      normalizedActual: normActual,
-      diffSegments,
-      feedbackMessage:
-        mode === 'voice'
-          ? `High phonetic match (${similarity}%). Minor speech recognition variance accepted.`
-          : `Great recall (${similarity}% match)! Slight typo, but core concept recognized.`,
-      xpAwarded: 40,
-    };
-  }
-
-  if (similarity >= partialThreshold) {
-    return {
-      isCorrect: false,
-      isExact: false,
-      isPartial: true,
-      accuracyPercentage: similarity,
-      normalizedExpected: normExpected,
-      normalizedActual: normActual,
-      diffSegments,
-      feedbackMessage: `Close attempt (${similarity}% match). Check highlighted differences.`,
-      xpAwarded: 20,
-    };
-  }
+  const reason = getRecallReason(normExpected, normActual);
+  const grade = reason === 'match' ? 'correct' : reason === 'spelling' ? 'partial' : 'missed';
+  const credit = creditByGrade[grade];
 
   return {
-    isCorrect: false,
-    isExact: false,
-    isPartial: false,
-    accuracyPercentage: similarity,
+    grade,
+    reason,
+    accuracyPercentage: credit * 100,
     normalizedExpected: normExpected,
     normalizedActual: normActual,
-    diffSegments,
-    feedbackMessage: `Incorrect. Expected: "${expected}"`,
-    xpAwarded: 10,
+    diffSegments: generateDiffSegments(normExpected, normActual),
+    feedbackMessage: recallFeedback[reason],
+    xpAwarded: (mode === 'voice' ? 60 : 50) * credit,
   };
 }
 
+const creditByGrade: Record<RecallGrade, number> = { correct: 1, partial: 0.5, missed: 0 };
+
+const recallFeedback: Record<RecallReason, string> = {
+  match: 'Your answer matches the expected term.',
+  spelling: 'A small spelling difference earned partial credit. Check the highlighted text.',
+  blank: 'No answer was submitted.',
+  negation: 'Check the negation in your answer against the expected term.',
+  number: 'Check the numbers in your answer against the expected term.',
+  symbol: 'Check the operators or symbols in your answer against the expected term.',
+  mismatch: 'Compare your answer with the expected term.',
+};
+
+function getRecallReason(expected: string, actual: string): RecallReason {
+  if (!actual) return 'blank';
+  if (expected === actual) return 'match';
+  if (expected.toLowerCase().match(negations)?.join(' ') !== actual.toLowerCase().match(negations)?.join(' ')) {
+    return 'negation';
+  }
+  const expectedNumbers = expected.match(numbers);
+  if (expectedNumbers?.join(' ') !== actual.match(numbers)?.join(' ')) return 'number';
+  const expectedSymbols = expected.match(symbols);
+  if (expectedSymbols?.join('') !== actual.match(symbols)?.join('')) return 'symbol';
+  if (!expectedSymbols && !expectedNumbers && looksLikeTypo(expected, actual)) return 'spelling';
+  return 'mismatch';
+}
+
+export function getRecallGrade(evaluation: EvaluationResult): RecallGrade {
+  if ('grade' in evaluation) return evaluation.grade;
+  // Match the badge used when the session was saved.
+  if (evaluation.isExact) return 'correct';
+  return evaluation.isCorrect ? 'partial' : 'missed';
+}
+
+export function getRecallCredit(evaluation: EvaluationResult): number {
+  return 'grade' in evaluation ? creditByGrade[evaluation.grade] : Number(evaluation.isCorrect);
+}
+
+export function getReviewAttempts(attempts: RecallAttempt[]): RecallAttempt[] {
+  return attempts.filter(({ evaluation }) => getRecallGrade(evaluation) !== 'correct');
+}
+
+export function summarizeRecallAttempts(attempts: RecallAttempt[]) {
+  let correctCount = 0;
+  let partialCount = 0;
+  let totalXp = 0;
+  let credit = 0;
+  const missedCards: RecallChallengeCard[] = [];
+  for (const { card, evaluation } of attempts) {
+    const grade = getRecallGrade(evaluation);
+    if (grade === 'correct') correctCount++;
+    else if (grade === 'partial') partialCount++;
+    else missedCards.push(card);
+    totalXp += evaluation.xpAwarded;
+    credit += getRecallCredit(evaluation);
+  }
+  return {
+    totalCards: attempts.length,
+    correctCount,
+    partialCount,
+    accuracyPercentage: attempts.length ? Math.round(credit / attempts.length * 100) : 0,
+    totalXp,
+    attempts,
+    missedCards,
+  };
+}
+
+export function getSessionRecallCredit({ correctCount, partialCount = 0 }: GameSessionSummary): number {
+  return correctCount + partialCount * creditByGrade.partial;
+}
+
+export function getConcealedRecallPrompt(card: Pick<RecallChallengeCard, 'prompt' | 'term'>): string {
+  const compact = (text: string) => normalizeText(text).toLowerCase().replace(/\s+/g, '');
+  const target = compact(card.term);
+  return target && !compact(card.prompt).includes(target)
+    ? card.prompt
+    : 'Recall the term you just studied.';
+}

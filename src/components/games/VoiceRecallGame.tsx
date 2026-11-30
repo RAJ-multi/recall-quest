@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import type { RecallChallengeCard, RecallAttempt, GameSessionSummary, SpeechErrorType } from '../../types/game.ts';
-import { evaluateRecallAnswer } from '../../services/recallEvaluator.ts';
+import { evaluateRecallAnswer, getConcealedRecallPrompt, getRecallGrade, summarizeRecallAttempts } from '../../services/recallEvaluator.ts';
 import { soundEffects } from '../../services/soundEffectsService.ts';
 import {
   isSpeechRecognitionSupported,
@@ -183,7 +183,7 @@ function VoiceRecallCardView({
 
     setAttempt(resultAttempt);
     setStep('evaluating');
-    if (evaluation.isCorrect) {
+    if (evaluation.grade !== 'missed') {
       soundEffects.playSuccess();
     } else {
       soundEffects.playError();
@@ -208,6 +208,7 @@ function VoiceRecallCardView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   });
 
+  const grade = attempt && getRecallGrade(attempt.evaluation);
   const memorizeRatio = (secondsLeft / memorizeSeconds) * 100;
   const activeTranscriptDisplay = spokenTranscript || interimTranscript;
 
@@ -275,7 +276,7 @@ function VoiceRecallCardView({
 
           <div className="game-phase__prompt">
             <span className="text-muted-label">Recall Prompt</span>
-            <p className="game-phase__prompt-text">{card.prompt}</p>
+            <p className="game-phase__prompt-text">{getConcealedRecallPrompt(card)}</p>
           </div>
 
           {/* Microphone Listening State & Animated Audio Wave */}
@@ -373,13 +374,13 @@ function VoiceRecallCardView({
       {step === 'evaluating' && attempt && (
         <div className="game-phase game-phase--evaluating">
           <div className="game-phase__badge-strip">
-            {attempt.evaluation.isExact ? (
+            {grade === 'correct' ? (
               <Badge variant="emerald" icon={<CheckIcon size={14} />}>
                 Exact Vocal Match (+{attempt.evaluation.xpAwarded} XP)
               </Badge>
-            ) : attempt.evaluation.isCorrect ? (
+            ) : grade === 'partial' ? (
               <Badge variant="amber" icon={<ZapIcon size={14} />}>
-                Phonetic Recognition Match ({attempt.evaluation.accuracyPercentage}%) (+{attempt.evaluation.xpAwarded} XP)
+                Partial Match ({attempt.evaluation.accuracyPercentage}% credit) (+{attempt.evaluation.xpAwarded} XP)
               </Badge>
             ) : (
               <Badge variant="rose" icon={<XIcon size={14} />}>
@@ -403,7 +404,7 @@ function VoiceRecallCardView({
               <span className="text-muted-label">Recognized Speech:</span>
               <p
                 className={`game-eval-comparison__term ${
-                  attempt.evaluation.isCorrect
+                  grade !== 'missed'
                     ? 'game-eval-comparison__term--correct'
                     : 'game-eval-comparison__term--incorrect'
                 }`}
@@ -414,7 +415,7 @@ function VoiceRecallCardView({
           </div>
 
           {/* Diff breakdown */}
-          {!attempt.evaluation.isExact && (
+          {grade !== 'correct' && (
             <div className="game-diff-breakdown">
               <span className="text-muted-label">Phonetic / Keyword Diff:</span>
               <div className="game-diff-chips">
@@ -477,11 +478,6 @@ export function VoiceRecallGame({
       setCurrentIndex((prev) => prev + 1);
     } else {
       // Build summary
-      const correctCount = nextAttempts.filter((a) => a.evaluation.isCorrect).length;
-      const totalXp = nextAttempts.reduce((sum, a) => sum + a.evaluation.xpAwarded, 0);
-      const accuracyPercentage = Math.round((correctCount / nextAttempts.length) * 100);
-      const missedCards = nextAttempts.filter((a) => !a.evaluation.isExact).map((a) => a.card);
-
       const summary: GameSessionSummary = {
         sessionId: `session-voice-${Date.now()}`,
         mode: 'voice',
@@ -492,12 +488,7 @@ export function VoiceRecallGame({
         topicTitle: currentCard.topicTitle,
         startedAt: new Date(sessionStartTime).toISOString(),
         endedAt: new Date().toISOString(),
-        totalCards: nextAttempts.length,
-        correctCount,
-        accuracyPercentage,
-        totalXp,
-        attempts: nextAttempts,
-        missedCards,
+        ...summarizeRecallAttempts(nextAttempts),
       };
 
       onSessionComplete(summary);
@@ -553,7 +544,7 @@ export function VoiceRecallGame({
             Voice Recall Arena
           </Badge>
           <span className="game-stage-header__exam-label">
-            {currentCard.subject} • {currentCard.topicTitle}
+            Recall session
           </span>
         </div>
         <div className="game-stage-header__actions">

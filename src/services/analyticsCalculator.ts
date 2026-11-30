@@ -11,6 +11,7 @@ import type {
   OverallAnalyticsSummary,
 } from '../types/analytics.ts';
 import { getTodayLocalDateString, addDaysLocalDate } from '../utils/dateUtils.ts';
+import { getRecallCredit, getRecallGrade, getSessionRecallCredit } from './recallEvaluator.ts';
 
 /**
  * Converts any date or ISO string to local calendar YYYY-MM-DD.
@@ -63,8 +64,9 @@ export function calculateConceptMasteryMap(
   for (const attempt of allAttemptsChronological) {
     const card = attempt.card;
     const key = `${card.examId}::${card.topicId}::${attempt.expectedTerm.trim().toLowerCase()}`;
-    const isCorrect = attempt.evaluation.isCorrect;
-    const isExact = attempt.evaluation.isExact;
+    const credit = getRecallCredit(attempt.evaluation);
+    const isCorrect = credit === 1;
+    const isExact = getRecallGrade(attempt.evaluation) === 'correct';
 
     const existing = map.get(key);
     if (!existing) {
@@ -78,10 +80,11 @@ export function calculateConceptMasteryMap(
         topicTitle: card.topicTitle,
         totalAttempts: 1,
         correctAttempts: isCorrect ? 1 : 0,
+        creditedAttempts: credit,
         exactAttempts: isExact ? 1 : 0,
         consecutiveSuccesses: isCorrect ? 1 : 0,
         lastAttemptCorrect: isCorrect,
-        accuracyPercentage: isCorrect ? 100 : 0,
+        accuracyPercentage: credit * 100,
         firstPracticedAt: attempt.timestamp,
         lastPracticedAt: attempt.timestamp,
         tier: 'in_review',
@@ -89,9 +92,10 @@ export function calculateConceptMasteryMap(
     } else {
       const nextTotal = existing.totalAttempts + 1;
       const nextCorrect = existing.correctAttempts + (isCorrect ? 1 : 0);
+      const nextCredit = existing.creditedAttempts + credit;
       const nextExact = existing.exactAttempts + (isExact ? 1 : 0);
       const nextConsecutive = isCorrect ? existing.consecutiveSuccesses + 1 : 0;
-      const nextAccuracy = Math.round((nextCorrect / nextTotal) * 100);
+      const nextAccuracy = Math.round((nextCredit / nextTotal) * 100);
 
       let nextTier: ConceptMasteryTier = 'in_review';
       if (nextTotal >= 3 && nextAccuracy >= 85 && isCorrect && nextConsecutive >= 2) {
@@ -104,6 +108,7 @@ export function calculateConceptMasteryMap(
         ...existing,
         totalAttempts: nextTotal,
         correctAttempts: nextCorrect,
+        creditedAttempts: nextCredit,
         exactAttempts: nextExact,
         consecutiveSuccesses: nextConsecutive,
         lastAttemptCorrect: isCorrect,
@@ -308,6 +313,8 @@ export function detectRealWeakTopics(
     topicId: string;
     topicTitle: string;
     totalAttempts: number;
+    creditedAttempts: number;
+    partialAttempts: number;
     missedAttempts: number;
     missedConcepts: Set<string>;
     lastAttemptFailed: boolean;
@@ -325,7 +332,8 @@ export function detectRealWeakTopics(
     for (const attempt of session.attempts) {
       const topicId = attempt.card.topicId;
       const key = `${attempt.card.examId}::${topicId}`;
-      const isFailed = !attempt.evaluation.isExact;
+      const grade = getRecallGrade(attempt.evaluation);
+      const isFailed = grade === 'missed';
 
       const existing = topicMap.get(key) ?? {
         examId: attempt.card.examId,
@@ -334,6 +342,8 @@ export function detectRealWeakTopics(
         topicId: attempt.card.topicId,
         topicTitle: attempt.card.topicTitle,
         totalAttempts: 0,
+        creditedAttempts: 0,
+        partialAttempts: 0,
         missedAttempts: 0,
         missedConcepts: new Set<string>(),
         lastAttemptFailed: false,
@@ -341,6 +351,8 @@ export function detectRealWeakTopics(
       };
 
       existing.totalAttempts += 1;
+      existing.creditedAttempts += getRecallCredit(attempt.evaluation);
+      if (grade === 'partial') existing.partialAttempts += 1;
       existing.lastAttemptFailed = isFailed;
       existing.lastReviewedAt = attempt.timestamp;
 
@@ -356,21 +368,19 @@ export function detectRealWeakTopics(
   const weakTopics: RealWeakTopic[] = [];
 
   for (const [key, data] of topicMap.entries()) {
-    const accuracy = Math.round(
-      ((data.totalAttempts - data.missedAttempts) / data.totalAttempts) * 100
-    );
+    const accuracy = Math.round((data.creditedAttempts / data.totalAttempts) * 100);
 
     // Topic is considered weak if:
     // 1. Accuracy is under 70%, OR
     // 2. The most recent attempt was a failure, OR
     // 3. At least 2 attempts were missed/partial
-    const isWeak = accuracy < 70 || (data.lastAttemptFailed && data.missedAttempts >= 1) || data.missedAttempts >= 2;
+    const isWeak = accuracy < 70 || data.lastAttemptFailed || data.missedAttempts + data.partialAttempts >= 2;
 
     if (isWeak) {
       const isCritical = accuracy < 55 || data.missedAttempts >= 3 || (accuracy < 65 && data.lastAttemptFailed);
       const missedList = Array.from(data.missedConcepts).slice(0, 4);
 
-      let reason = `Low retrieval accuracy (${accuracy}%) with ${data.missedAttempts} incorrect / near-miss attempts.`;
+      let reason = `Retrieval accuracy: ${accuracy}%. ${data.missedAttempts} missed and ${data.partialAttempts} partial.`;
       if (data.lastAttemptFailed) {
         reason += ' Most recent attempt was missed.';
       }
@@ -541,12 +551,12 @@ export function computeOverallAnalytics(
 
   // 1. Total Concepts & Time
   let totalCardsReviewed = 0;
-  let totalCorrectAttempts = 0;
+  let totalCreditedAttempts = 0;
   let totalStudySeconds = 0;
 
   for (const s of sessions) {
     totalCardsReviewed += s.totalCards;
-    totalCorrectAttempts += s.correctCount;
+    totalCreditedAttempts += getSessionRecallCredit(s);
     const duration = Math.max(
       10,
       Math.round((new Date(s.endedAt).getTime() - new Date(s.startedAt).getTime()) / 1000)
@@ -555,7 +565,7 @@ export function computeOverallAnalytics(
   }
 
   const overallAccuracyPercentage =
-    totalCardsReviewed > 0 ? Math.round((totalCorrectAttempts / totalCardsReviewed) * 100) : 0;
+    totalCardsReviewed > 0 ? Math.round((totalCreditedAttempts / totalCardsReviewed) * 100) : 0;
 
   // 2. Concept Mastery Breakdown (Tiers 1, 2, 3)
   const conceptMap = calculateConceptMasteryMap(sessions);
@@ -594,8 +604,8 @@ export function computeOverallAnalytics(
   const examSummaries: ExamMasterySummary[] = exams.map((exam) => {
     const examSessions = sessions.filter((s) => s.examId === exam.id);
     const examCardsTotal = examSessions.reduce((sum, s) => sum + s.totalCards, 0);
-    const examCorrectTotal = examSessions.reduce((sum, s) => sum + s.correctCount, 0);
-    const examAccuracy = examCardsTotal > 0 ? Math.round((examCorrectTotal / examCardsTotal) * 100) : 0;
+    const examCreditTotal = examSessions.reduce((sum, session) => sum + getSessionRecallCredit(session), 0);
+    const examAccuracy = examCardsTotal > 0 ? Math.round((examCreditTotal / examCardsTotal) * 100) : 0;
 
     // Concepts belonging to this exam in the mastery map
     const examConcepts = Array.from(conceptMap.values()).filter((c) => c.examId === exam.id);
@@ -614,8 +624,8 @@ export function computeOverallAnalytics(
       const topicInReview = topicConcepts.filter((c) => c.tier === 'in_review').length;
 
       const totalAttempts = topicConcepts.reduce((sum, c) => sum + c.totalAttempts, 0);
-      const correctAttempts = topicConcepts.reduce((sum, c) => sum + c.correctAttempts, 0);
-      const accuracy = totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 0;
+      const creditedAttempts = topicConcepts.reduce((sum, c) => sum + c.creditedAttempts, 0);
+      const accuracy = totalAttempts > 0 ? Math.round((creditedAttempts / totalAttempts) * 100) : 0;
 
       const isWeak = weakTopicIds.has(topic.id);
       const weakObj = weakTopics.find((w) => w.topicId === topic.id);
