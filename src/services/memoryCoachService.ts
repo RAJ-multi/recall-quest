@@ -7,6 +7,7 @@ import type {
 import {
   firebaseAIClient,
   type CoachInferenceMode,
+  type FirebaseCoachAppCheckStatus,
   type FirebaseCoachClient,
 } from './firebaseAIClient.ts';
 
@@ -71,6 +72,79 @@ const techniqueNames: MnemonicTechnique['technique'][] = [
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readErrorCode(error: unknown): string | undefined {
+  if (!isRecord(error)) return undefined;
+  return typeof error.code === 'string' ? error.code : undefined;
+}
+
+function readHttpStatus(error: unknown): number | undefined {
+  if (!isRecord(error)) return undefined;
+  const data = error.customErrorData;
+  if (!isRecord(data)) return undefined;
+  return typeof data.status === 'number' ? data.status : undefined;
+}
+
+type FirebaseFailureKind =
+  | 'app-check'
+  | 'auth'
+  | 'rate-limit'
+  | 'timeout'
+  | 'network'
+  | 'unknown';
+
+function classifyFirebaseFailure(
+  error: unknown,
+  appCheckStatus: FirebaseCoachAppCheckStatus
+): FirebaseFailureKind {
+  // An observed App Check token-exchange failure is the strongest signal.
+  if (appCheckStatus.kind === 'error') return 'app-check';
+
+  const code = readErrorCode(error) ?? '';
+  const status = readHttpStatus(error);
+  if (status === 401 || status === 403) return 'auth';
+  if (status === 429) return 'rate-limit';
+  if (status === 408 || status === 504) return 'timeout';
+  if (status === 400) return 'app-check';
+  if (
+    code === 'ai/fetch-error' ||
+    code === 'fetch-error' ||
+    code === 'appCheck/fetch-network-error'
+  ) {
+    return 'network';
+  }
+  return 'unknown';
+}
+
+const FAILURE_MESSAGES: Record<FirebaseFailureKind, string> = {
+  'app-check':
+    'Firebase App Check could not verify this app. Check the reCAPTCHA Enterprise key, allowed domains, and registered debug token in the Firebase Console. Showing the rule-based analysis.',
+  auth:
+    'Firebase AI Logic rejected the request as unauthorized. App Check may have rejected the request token; check its configuration. Showing the rule-based analysis.',
+  'rate-limit':
+    'Firebase AI Logic is temporarily rate limited. Wait a moment and try again. Showing the rule-based analysis.',
+  timeout:
+    'The AI service did not respond in time. Showing the rule-based analysis.',
+  network:
+    'A network error occurred while contacting Firebase AI Logic. Check your connection and try again. Showing the rule-based analysis.',
+  unknown:
+    'Firebase AI Logic could not complete this request. Showing the rule-based analysis.',
+};
+
+function describeCoachFailure(
+  error: unknown,
+  context: {
+    aborted: boolean;
+    phase: 'preparation' | 'generation';
+    appCheckStatus: FirebaseCoachAppCheckStatus;
+  }
+): string {
+  if (context.aborted) return 'Analysis canceled. Showing the rule-based analysis.';
+  if (context.phase === 'preparation') {
+    return 'The on-device model could not be prepared. Check Chrome’s model availability or use the rule-based analysis below.';
+  }
+  return FAILURE_MESSAGES[classifyFirebaseFailure(error, context.appCheckStatus)];
 }
 
 function boundedString(value: unknown, maxLength: number): value is string {
@@ -322,27 +396,46 @@ export class MemoryCoachService implements IMemoryCoachService {
     try {
       signal.throwIfAborted();
       options.onProgress?.({ phase: 'preparing' });
+
+      // Probe on-device availability up front so a genuinely unsupported or
+      // unavailable device is distinguishable from a slow model download.
+      const availability = await this.client.getDeviceAvailability();
+      signal.throwIfAborted();
+
+      if (localOnly && (availability === 'unsupported' || availability === 'unavailable')) {
+        return this.heuristic.analyzeSession(
+          summary,
+          'On-device inference is unavailable on this device or browser. Use the cloud-fallback analysis after consent, or review the rule-based analysis below.'
+        );
+      }
+
       const request = this.client.createRequest(options.mode, signal);
       let preparation: 'finished' | 'still-pending' | 'failed';
-      try {
-        // Start on the user's click. Hybrid waits briefly so an already installed model can
-        // become ready, then gives Firebase a chance to route while the download is pending.
-        const initialized = await waitForCoachStep(
-          request.initializeDeviceModel((progress) => {
-            if (reportingDownload && !signal.aborted && Number.isFinite(progress)) {
-              options.onProgress?.({ phase: 'downloading', progress: Math.min(1, Math.max(0, progress)) });
-            }
-          }),
-          localOnly ? LOCAL_PREPARATION_WAIT_MS : HYBRID_PREPARATION_WAIT_MS,
-          signal
-        );
-        preparation = initialized === timedOut ? 'still-pending' : 'finished';
-      } catch (error) {
-        signal.throwIfAborted();
-        if (localOnly) throw error;
+      if (availability === 'unsupported' || availability === 'unavailable') {
+        // Hybrid only (local-only already returned above): on-device inference
+        // is impossible, so skip preparation and let the SDK route to cloud.
         preparation = 'failed';
-      } finally {
-        reportingDownload = false;
+      } else {
+        try {
+          // Start on the user's click. Hybrid waits briefly so an already installed model can
+          // become ready, then gives Firebase a chance to route while the download is pending.
+          const initialized = await waitForCoachStep(
+            request.initializeDeviceModel((progress) => {
+              if (reportingDownload && !signal.aborted && Number.isFinite(progress)) {
+                options.onProgress?.({ phase: 'downloading', progress: Math.min(1, Math.max(0, progress)) });
+              }
+            }),
+            localOnly ? LOCAL_PREPARATION_WAIT_MS : HYBRID_PREPARATION_WAIT_MS,
+            signal
+          );
+          preparation = initialized === timedOut ? 'still-pending' : 'finished';
+        } catch (error) {
+          signal.throwIfAborted();
+          if (localOnly) throw error;
+          preparation = 'failed';
+        } finally {
+          reportingDownload = false;
+        }
       }
 
       signal.throwIfAborted();
@@ -389,14 +482,16 @@ export class MemoryCoachService implements IMemoryCoachService {
 
       if (result.inferenceSource) response.inferenceSource = result.inferenceSource;
       return response;
-    } catch {
+    } catch (error) {
       return this.heuristic.analyzeSession(
         summary,
-        signal.aborted
-          ? 'Analysis canceled. Showing the rule-based analysis.'
-          : phase === 'preparation'
-            ? 'The on-device model could not be prepared. Check Chrome’s model availability or use the rule-based analysis below.'
-            : 'Firebase AI Logic could not complete this request. Showing the rule-based analysis.'
+        describeCoachFailure(error, {
+          aborted: signal.aborted,
+          phase,
+          // App Check is only relevant to the cloud route; avoid misattributing
+          // a stale token failure to a local-only (on-device) request.
+          appCheckStatus: localOnly ? { kind: 'ok' } : this.client.getAppCheckStatus(),
+        })
       );
     } finally {
       controller.abort();

@@ -48,7 +48,12 @@ function makeClient(overrides: Partial<FirebaseCoachRequest> = {}) {
     }),
     ...overrides,
   };
-  return { ...request, createRequest: vi.fn<FirebaseCoachClient['createRequest']>(() => request) };
+  return {
+    ...request,
+    createRequest: vi.fn<FirebaseCoachClient['createRequest']>(() => request),
+    getAppCheckStatus: vi.fn<FirebaseCoachClient['getAppCheckStatus']>(() => ({ kind: 'ok' })),
+    getDeviceAvailability: vi.fn<FirebaseCoachClient['getDeviceAvailability']>(async () => 'available'),
+  };
 }
 
 function deferred<T>() {
@@ -174,6 +179,7 @@ describe('MemoryCoachService', () => {
       mode: 'hybrid', cloudConsent: true, onProgress,
     });
 
+    await vi.advanceTimersByTimeAsync(0);
     expect(client.initializeDeviceModel).toHaveBeenCalledOnce();
     expect(client.generateContent).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1_500);
@@ -190,6 +196,7 @@ describe('MemoryCoachService', () => {
     const client = makeClient({ initializeDeviceModel: initialize });
     const onProgress = vi.fn();
     const pending = new MemoryCoachService(client).analyzeSession(summary, { mode: 'on-device', onProgress });
+    await vi.advanceTimersByTimeAsync(0);
     const [progress] = initialize.mock.calls[0];
     expect(progress).toBeDefined();
     if (!progress) throw new Error('Expected a download progress callback');
@@ -266,6 +273,108 @@ describe('MemoryCoachService', () => {
     };
 
     expect(parseMemoryCoachInsight(JSON.stringify(invalidInsight))).toBeNull();
+  });
+
+  it('reports an App Check failure when token exchange is rejected', async () => {
+    const client = makeClient({
+      generateContent: vi.fn().mockRejectedValue({
+        code: 'ai/request-error',
+        customErrorData: { status: 401 },
+      }),
+    });
+    client.getAppCheckStatus.mockReturnValue({ kind: 'error', code: 'appCheck/fetch-status-error' });
+
+    const result = await new MemoryCoachService(client).analyzeSession(summary, {
+      mode: 'hybrid',
+      cloudConsent: true,
+    });
+
+    expect(result.provider).toBe('rule-based-engine');
+    expect(result.statusMessage).toContain('App Check');
+  });
+
+  it('reports an unauthorized rejection for a 401 without an App Check failure', async () => {
+    const client = makeClient({
+      generateContent: vi.fn().mockRejectedValue({
+        code: 'ai/request-error',
+        customErrorData: { status: 401 },
+      }),
+    });
+
+    const result = await new MemoryCoachService(client).analyzeSession(summary, {
+      mode: 'hybrid',
+      cloudConsent: true,
+    });
+
+    expect(result.statusMessage).toContain('unauthorized');
+  });
+
+  it('reports a rate limit for a 429 response', async () => {
+    const client = makeClient({
+      generateContent: vi.fn().mockRejectedValue({ customErrorData: { status: 429 } }),
+    });
+
+    const result = await new MemoryCoachService(client).analyzeSession(summary, {
+      mode: 'hybrid',
+      cloudConsent: true,
+    });
+
+    expect(result.statusMessage).toContain('rate limited');
+  });
+
+  it('reports a network error for a fetch failure', async () => {
+    const client = makeClient({
+      generateContent: vi.fn().mockRejectedValue({ code: 'ai/fetch-error' }),
+    });
+
+    const result = await new MemoryCoachService(client).analyzeSession(summary, {
+      mode: 'hybrid',
+      cloudConsent: true,
+    });
+
+    expect(result.statusMessage).toContain('network error');
+  });
+
+  it('skips on-device requests when the model is unavailable', async () => {
+    const client = makeClient();
+    client.getDeviceAvailability.mockResolvedValue('unavailable');
+
+    const result = await new MemoryCoachService(client).analyzeSession(summary, { mode: 'on-device' });
+
+    expect(client.createRequest).not.toHaveBeenCalled();
+    expect(client.generateContent).not.toHaveBeenCalled();
+    expect(result.provider).toBe('rule-based-engine');
+    expect(result.statusMessage).toContain('unavailable');
+  });
+
+  it('routes a consented hybrid request to cloud when on-device is unavailable', async () => {
+    const client = makeClient({
+      generateContent: vi.fn().mockResolvedValue({
+        text: JSON.stringify(validInsight),
+        inferenceSource: 'in_cloud',
+      }),
+    });
+    client.getDeviceAvailability.mockResolvedValue('unavailable');
+
+    const result = await new MemoryCoachService(client).analyzeSession(summary, {
+      mode: 'hybrid',
+      cloudConsent: true,
+    });
+
+    expect(client.initializeDeviceModel).not.toHaveBeenCalled();
+    expect(client.generateContent).toHaveBeenCalledOnce();
+    expect(result.provider).toBe('firebase-ai-logic');
+  });
+
+  it('reports unsupported on-device inference for browsers without the Prompt API', async () => {
+    const client = makeClient();
+    client.getDeviceAvailability.mockResolvedValue('unsupported');
+
+    const result = await new MemoryCoachService(client).analyzeSession(summary, { mode: 'on-device' });
+
+    expect(client.createRequest).not.toHaveBeenCalled();
+    expect(result.provider).toBe('rule-based-engine');
+    expect(result.statusMessage).toContain('unavailable');
   });
 });
 

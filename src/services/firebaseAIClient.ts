@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { initializeAppCheck, onTokenChanged, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import {
   getAI,
   getGenerativeModel,
@@ -14,6 +14,26 @@ import type { MemoryCoachInferenceSource } from '../types/game.ts';
 
 export type CoachInferenceMode = 'hybrid' | 'on-device';
 
+/**
+ * On-device inference readiness as reported by Chrome's Prompt API
+ * (`LanguageModel.availability()`), plus an `unsupported` state for browsers
+ * that do not expose the API at all.
+ */
+export type DeviceModelAvailability =
+  | 'available'
+  | 'downloadable'
+  | 'downloading'
+  | 'unavailable'
+  | 'unsupported';
+
+/**
+ * Safe App Check diagnostic state. Only a failure code is retained; the token
+ * itself is never read, stored, or logged.
+ */
+export type FirebaseCoachAppCheckStatus =
+  | { kind: 'ok' }
+  | { kind: 'error'; code: string };
+
 export interface FirebaseCoachResult {
   text: string;
   inferenceSource?: MemoryCoachInferenceSource;
@@ -26,6 +46,8 @@ export interface FirebaseCoachRequest {
 
 export interface FirebaseCoachClient {
   createRequest(mode: CoachInferenceMode, signal: AbortSignal): FirebaseCoachRequest;
+  getAppCheckStatus(): FirebaseCoachAppCheckStatus;
+  getDeviceAvailability(): Promise<DeviceModelAvailability>;
 }
 
 const insightSchema: SchemaRequest = {
@@ -82,8 +104,41 @@ function readFirebaseConfig() {
   };
 }
 
+/**
+ * Minimal view of the Chrome Prompt API surface used by this client. Keeping a
+ * local type avoids importing the SDK's `@internal` LanguageModel type while
+ * still using the documented `LanguageModel.availability()` API.
+ */
+interface ChromePromptApi {
+  availability(
+    options?: unknown
+  ): Promise<'available' | 'downloadable' | 'downloading' | 'unavailable'>;
+}
+
+function getChromePromptApi(): ChromePromptApi | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (window as unknown as { LanguageModel?: ChromePromptApi }).LanguageModel;
+}
+
+async function readDeviceAvailability(): Promise<DeviceModelAvailability> {
+  const api = getChromePromptApi();
+  if (!api) return 'unsupported';
+  try {
+    return await api.availability();
+  } catch {
+    return 'unavailable';
+  }
+}
+
+function readErrorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' ? code : undefined;
+}
+
 class FirebaseAIClientImpl implements FirebaseCoachClient {
   private ai?: AI;
+  private appCheckErrorCode?: string;
 
   private getAIService(): AI {
     if (this.ai) return this.ai;
@@ -99,20 +154,39 @@ class FirebaseAIClientImpl implements FirebaseCoachClient {
       debugGlobal.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
     }
 
-    initializeAppCheck(app, {
+    const appCheck = initializeAppCheck(app, {
       provider: new ReCaptchaEnterpriseProvider(recaptchaSiteKey),
       isTokenAutoRefreshEnabled: true,
     });
+    // Observe App Check failures without reading the token payload. The next
+    // callback is a deliberate no-op: tokens are never stored or logged; only
+    // failure codes are retained for diagnostics.
+    onTokenChanged(
+      appCheck,
+      () => {},
+      (error) => {
+        this.appCheckErrorCode = readErrorCode(error) ?? 'appCheck/unknown';
+      },
+    );
 
     this.ai = getAI(app, { backend: new GoogleAIBackend() });
     return this.ai;
   }
 
+  getAppCheckStatus(): FirebaseCoachAppCheckStatus {
+    return this.appCheckErrorCode
+      ? { kind: 'error', code: this.appCheckErrorCode }
+      : { kind: 'ok' };
+  }
+
+  getDeviceAvailability(): Promise<DeviceModelAvailability> {
+    return readDeviceAvailability();
+  }
+
   createRequest(mode: CoachInferenceMode, signal: AbortSignal): FirebaseCoachRequest {
     signal.throwIfAborted();
     // SDK 13.4 can use the cloud route if it cannot create a Chrome adapter.
-    if (mode === 'on-device' &&
-      (typeof window === 'undefined' || !('LanguageModel' in window) || !window.LanguageModel)) {
+    if (mode === 'on-device' && !getChromePromptApi()) {
       throw new Error('The Chrome Prompt API is unavailable.');
     }
 
