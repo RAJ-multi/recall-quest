@@ -54,7 +54,7 @@ export function WelcomeStep({ userName, isGuest, onNext }: WelcomeStepProps) {
             <SparklesIcon size={20} />
           </div>
           <div>
-            <h3>AI Study Coach</h3>
+            <h3>Study Assistant</h3>
             <p>Get personalized guidance grounded in your real exam readiness.</p>
           </div>
         </div>

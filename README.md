@@ -4,6 +4,14 @@ Recall Quest turns an exam syllabus into short, active-recall practice sessions.
 
 [Open Recall Quest](https://recall-quest-71260.web.app) · [Apache License 2.0](LICENSE)
 
+## Try the Interactive Demo
+
+1. Open [Recall Quest](https://recall-quest-71260.web.app) and select **Try Interactive Demo** on the sign-in screen. The two-card sample opens without an account and keeps your saved study progress separate.
+2. On the “at least 5” card, select **Ready to Recall Now**, deliberately enter `x > 5`, and select **Verify Recall**. The answer misses the boundary value: “at least 5” includes 5, so the expected answer is `x ≥ 5`.
+3. Select **Next Recall Card**, answer `hypotenuse` on the second card, and select **Verify Recall**. Open **View Session Results** to see the **Cognitive Memory Coach** explain the first mistake using local rules.
+4. To try Firebase analysis, check the consent box for this request and select **Analyze with on-device preference and cloud fallback**. If Firebase uses the cloud and reports the source, the result displays **Cloud (Firebase reported)**.
+5. Select **Try a follow-up**, answer the practice question, then select **Check answer** and **See revision plan**.
+
 ## Features and stack
 
 - Exams and syllabus management with local countdowns, progress analytics and SM-2 spaced repetition.
@@ -20,9 +28,6 @@ The app uses React, TypeScript and Vite. Firebase Hosting serves the static buil
 3. Open the exam’s **Manage Syllabus** panel and add one topic such as “Spaced repetition.” A fresh workspace starts empty and a session requires at least one topic.
 4. Go to **Memory Games** and choose **Launch Code Recall Session**. Complete the cards or select **I Don’t Remember (Give Up)** to record a missed answer. Open **View Session Results** to find the **Cognitive Memory Coach**.
 5. To test cloud fallback, use a browser without a ready on-device model. Check the consent box and select **Analyze with on-device preference and cloud fallback**. A successful cloud result displays **Cloud (Firebase reported)**. Local-only analysis requires a compatible Chrome installation with the on-device model available.
-
-
-For a faster introduction, select **Try Interactive Demo** on the sign-in screen. This provides a sample recall session and Cognitive Memory Coach experience without registration, exam setup or changes to saved study progress.
 
 ## Hybrid inference and privacy
 

@@ -17,7 +17,7 @@ export function ChatFloatingTrigger({
         type="button"
         className={`chat-floating-btn ${isOpen ? 'chat-floating-btn--active' : ''}`}
         onClick={onToggle}
-        aria-label={isOpen ? 'Close AI Study Assistant' : 'Open AI Study Assistant'}
+        aria-label={isOpen ? 'Close Study Assistant' : 'Open Study Assistant'}
         aria-expanded={isOpen}
       >
         {isOpen ? (
@@ -40,7 +40,7 @@ export function ChatFloatingTrigger({
       {!isOpen && (
         <div className="chat-floating-tooltip">
           <SparklesIcon size={14} className="text-violet" />
-          <span>Ask AI Coach</span>
+          <span>Study Assistant</span>
         </div>
       )}
     </div>

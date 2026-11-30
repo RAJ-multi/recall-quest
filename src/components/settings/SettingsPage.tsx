@@ -69,7 +69,7 @@ export function SettingsPage({ settings, onUpdateSettings, onDataReset }: Settin
     } else if (confirmAction === 'clear_chats') {
       if (!clearAllChats()) return fail();
       soundEffects.playSuccess();
-      setSuccessBanner('AI Study Coach conversation history cleared.');
+      setSuccessBanner('Study Assistant conversation history cleared.');
       if (onDataReset) onDataReset();
     } else if (confirmAction === 'reset_all') {
       if (!resetAllAppData()) return fail();
@@ -451,9 +451,9 @@ export function SettingsPage({ settings, onUpdateSettings, onDataReset }: Settin
           {/* Clear AI Chats Only */}
           <div className="settings-item">
             <div className="settings-item__info">
-              <span className="settings-item__label">Clear AI Coach Conversations</span>
+              <span className="settings-item__label">Clear Study Assistant Conversations</span>
               <span className="settings-item__desc">
-                Deletes all chat history with the AI Study Coach while keeping your exams, analytics, and SRS schedules intact.
+                Deletes all chat history with the Study Assistant while keeping your exams, analytics, and SRS schedules intact.
               </span>
             </div>
             <button
@@ -521,7 +521,7 @@ export function SettingsPage({ settings, onUpdateSettings, onDataReset }: Settin
               <strong>Milestone 6:</strong> Theme personalizer, accessibility controls, and JSON data transfer.
             </div>
             <div className="settings-about-feature-item">
-              <strong>Milestone 7:</strong> Persistent AI Study Intelligence Assistant with contextual recall coaching.
+              <strong>Milestone 7:</strong> Study Assistant with contextual recall coaching.
             </div>
           </div>
         </div>
@@ -543,7 +543,7 @@ export function SettingsPage({ settings, onUpdateSettings, onDataReset }: Settin
             <h2 id="settings-dialog-title" className="settings-modal__title">
               {confirmAction === 'clear_analytics' && 'Clear Analytics History?'}
               {confirmAction === 'clear_srs' && 'Reset Spaced Repetition Schedules?'}
-              {confirmAction === 'clear_chats' && 'Clear AI Coach Conversations?'}
+              {confirmAction === 'clear_chats' && 'Clear Study Assistant Conversations?'}
               {confirmAction === 'reset_all' && 'Completely Reset All Data?'}
             </h2>
             <p className="settings-modal__desc">

@@ -20,7 +20,7 @@ export class IntelligentStudyCoach {
     ctx: StudentLearningContext
   ): ChatMessage {
     const totalDue = ctx.srs.dueTodayCount + ctx.srs.overdueCount;
-    let greeting = `Hello! I am your **Recall Quest AI Learning Coach**.`;
+    let greeting = `Hello! I am your **Study Assistant**.`;
 
     const suggestions: ChatActionSuggestion[] = [];
 
@@ -225,7 +225,7 @@ export class IntelligentStudyCoach {
     }
 
     // 6. Default Fallback Synthesis
-    const fallbackText = `I understand your question: "*${userText}*".\n\nAs your **Recall Quest Learning Coach**, I monitor your **${ctx.totalExams} exams**, **${ctx.analytics.totalSessions} recall sessions**, and **${ctx.srs.totalTrackedConcepts} scheduled memory cards**.\n\nHere is your current status:\n- **Study Streak:** ${ctx.streakDays} days\n- **Mastery Accuracy:** ${ctx.analytics.overallAccuracy}%\n- **Queue Due Today:** ${ctx.srs.dueTodayCount + ctx.srs.overdueCount} cards\n\nWhat specific topic or technique would you like to explore next?`;
+    const fallbackText = `I understand your question: "*${userText}*".\n\nAs your **Study Assistant**, I monitor your **${ctx.totalExams} exams**, **${ctx.analytics.totalSessions} recall sessions**, and **${ctx.srs.totalTrackedConcepts} scheduled memory cards**.\n\nHere is your current status:\n- **Study Streak:** ${ctx.streakDays} days\n- **Mastery Accuracy:** ${ctx.analytics.overallAccuracy}%\n- **Queue Due Today:** ${ctx.srs.dueTodayCount + ctx.srs.overdueCount} cards\n\nWhat specific topic or technique would you like to explore next?`;
 
     return {
       content: fallbackText,

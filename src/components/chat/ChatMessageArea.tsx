@@ -27,7 +27,7 @@ export function ChatMessageArea({
           <div className="chat-message-area__empty-icon">
             <BrainIcon size={36} />
           </div>
-          <h3>AI Study Intelligence</h3>
+          <h3>Study Assistant</h3>
           <p>
             Ask about upcoming exam countdowns, spaced repetition review queues,
             cognitive mnemonic techniques, or weak topic analysis.

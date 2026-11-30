@@ -63,7 +63,7 @@ export function ChatDrawer({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="AI Study Intelligence Chatbot"
+        aria-label="Study Assistant"
       >
         {/* Drawer Header */}
         <header className="chat-drawer-header">
@@ -84,7 +84,7 @@ export function ChatDrawer({
                 </h2>
               </div>
               <span className="chat-drawer-header__subtitle">
-                Context-Aware Cognitive Memory Coach
+                Uses local rules to suggest what to study next.
               </span>
             </div>
           </div>
@@ -97,7 +97,7 @@ export function ChatDrawer({
               type="button"
               className="chat-drawer-close-btn"
               onClick={onClose}
-              aria-label="Close study assistant"
+              aria-label="Close Study Assistant"
             >
               <CloseIcon size={20} />
             </button>

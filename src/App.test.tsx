@@ -100,7 +100,7 @@ async function startReply() {
   let resolveReply!: (reply: Reply) => void;
   const reply = new Promise<Reply>(resolve => { resolveReply = resolve; });
   const respond = vi.spyOn(intelligentCoachService, 'respondToUser').mockReturnValue(reply);
-  await click('Open AI Study Assistant');
+  await click('Open Study Assistant');
   const input = container.querySelector('textarea')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'Private question');
@@ -133,7 +133,7 @@ describe('account-owned interface', () => {
     await finishReply();
     expect(localStorage.getItem(chatKey('bob'))).toBe(bobBefore);
     expect(localStorage.getItem(chatKey('alice'))).not.toContain('Previous profile reply');
-    await click('Open AI Study Assistant');
+    await click('Open Study Assistant');
     expect(container.textContent).toContain('Bob private notes');
   });
 
@@ -141,13 +141,13 @@ describe('account-owned interface', () => {
     await act(async () => root.render(<App />));
     await click('Settings');
     const finishReply = await startReply();
-    await click('Close AI Study Assistant');
+    await click('Close Study Assistant');
     await click('Clear Chat History');
     await click('Confirm Action');
     await finishReply();
 
     expect(localStorage.getItem(chatKey('alice'))).toBeNull();
-    await click('Open AI Study Assistant');
+    await click('Open Study Assistant');
     expect(container.textContent).not.toContain('Alice private notes');
     expect(container.textContent).not.toContain('Previous profile reply');
   });
