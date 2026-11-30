@@ -21,12 +21,15 @@ The app uses React, TypeScript and Vite. Firebase Hosting serves the static buil
 4. Go to **Memory Games** and choose **Launch Code Recall Session**. Complete the cards or select **I Don’t Remember (Give Up)** to record a missed answer. Open **View Session Results** to find the **Cognitive Memory Coach**.
 5. To test cloud fallback, use a browser without a ready on-device model. Check the consent box and select **Analyze with on-device preference and cloud fallback**. A successful cloud result displays **Cloud (Firebase reported)**. Local-only analysis requires a compatible Chrome installation with the on-device model available.
 
+
+For a faster introduction, select **Try Interactive Demo** on the sign-in screen. This provides a sample recall session and Cognitive Memory Coach experience without registration, exam setup or changes to saved study progress.
+
 ## Hybrid inference and privacy
 
-The session summary always starts with a rule-based analysis. Clicking an AI action starts the Firebase client and prepares the device model from a user gesture. **Analyze on this device only** uses `ONLY_ON_DEVICE`. After explicit consent for the current analysis, the hybrid action uses `PREFER_ON_DEVICE`, allowing the SDK to route to the cloud if the local model is unavailable. Hybrid analysis moves on after a brief preparation wait. Local preparation and generation have time limits, and the user can cancel a request. The UI reports the SDK’s actual inference source when available and labels rule-based results separately.
+The session summary starts with rule-based lessons for up to three selected mistakes. Each lesson provides corrective teaching and a short practice question or retry. Follow-up answers are evaluated locally without changing session grades, XP or review schedules.
 
 - Exams, syllabi, study history, settings and chats are saved in browser storage. Optional authentication uses Supabase.
-- Consent applies to one Memory Coach request. A cloud request may send the exam, subject, topic, practice and accuracy data, card prompts, expected answers and learner responses from missed attempts to Google Gemini. Use synthetic study content for demonstrations.
+-  Consent applies to one Memory Coach request. A cloud request may send up to three selected card prompts, expected answers, learner responses, recorded grades and grading reasons to Google Gemini. Use synthetic study content for demonstrations.
 - Voice Recall uses browser speech recognition, which may send microphone audio to the browser’s speech provider. Code Recall uses keyboard input.
 - **Clear Chat History** clears active conversations and invalidates pending replies. **Reset All Application Data** removes the active profile’s local study records and identifiable backups, including new scoped migration and corruption backups. It keeps the sign-in session, other profiles and older backups whose owner cannot be determined. To remove those older backups too, clear the site’s browser data. That clears all local profiles for the site and signs you out. Downloaded JSON exports are separate files.
 - Guest-to-account import is temporarily suspended. Guest records remain available in Guest Mode, where you can export them from Settings. Signing in opens the account’s separate study workspace.
@@ -66,6 +69,18 @@ npm audit --omit=dev
 ```
 
 `npm run build` creates a static site in `dist/`. `npm run preview` serves that build locally.
+
+## Latest Feature Improvements
+
+- **Interactive Demo:** Experience Recall Quest immediately without registration or exam setup.
+- **Cognitive Memory Coach 2.0:** Personalized mistake analysis, corrective teaching, targeted mnemonics, interactive follow-up practice, and revision recommendations.
+- **Improved Recall Evaluation:** Consistent grading with protection against incorrect mathematical operators, numbers, and negation.
+- **Consistent Progress Tracking:** Unified accuracy, XP, level, and revision calculations.
+- **Privacy-Preserving Practice:** Follow-up exercises run locally without modifying historical results.
+- **Firebase AI Diagnostics:** Improved error classification and on-device availability detection.
+- **Automated Verification:** 110 passing automated tests, successful lint checks, and production builds.
+
+Cloud inference has been verified through actual Firebase AI Logic requests. On-device inference is implemented but remains unverified because Chrome's local model installation has not completed on the development device.
 
 ## Known limitations
 
