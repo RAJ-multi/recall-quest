@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState } from 'react';
 import type {
   EducationLevel,
@@ -37,6 +38,7 @@ interface OnboardingFlowProps {
 }
 
 export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [stepIndex, setStepIndex] = useState(0);
   const [onboardingState, setOnboardingState] = useState<OnboardingData>(
@@ -157,14 +159,12 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   };
 
   return (
-    <div className="onboarding-shell" role="region" aria-label="Student Onboarding">
+    <div className="onboarding-shell" role="region" aria-label={t('onboardingFlow.studentOnboarding')}>
       <div className="onboarding-container">
         <header className="onboarding-header">
           <div className="onboarding-progress-meta">
-            <span>
-              Step {stepIndex + 1} of {STEP_ORDER.length}
-            </span>
-            <span>{progressPercent}%</span>
+            <span>{t('onboardingFlow.stepValueOfLength', { value: stepIndex + 1, length: STEP_ORDER.length })}</span>
+            <span>{t('onboardingFlow.progresspercent', { progressPercent })}</span>
           </div>
           <div className="onboarding-progress-track" aria-hidden="true">
             <div

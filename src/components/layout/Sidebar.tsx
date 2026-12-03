@@ -1,4 +1,6 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import type { ReactNode } from 'react';
+import { GlassSelection } from '../common/GlassSelection.tsx';
 import {
   LogoIcon,
   DashboardIcon,
@@ -14,6 +16,7 @@ export type NavTabId = 'dashboard' | 'exams' | 'games' | 'progress' | 'settings'
 
 interface SidebarProps {
   currentTab: NavTabId;
+  liquidGlass: boolean;
   onSelectTab: (tab: NavTabId) => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
@@ -34,6 +37,7 @@ interface NavItem {
 
 export function Sidebar({
   currentTab,
+  liquidGlass,
   onSelectTab,
   isOpenMobile,
   onCloseMobile,
@@ -43,37 +47,38 @@ export function Sidebar({
   nextLevelXp,
   activeExamsCount = 0,
 }: SidebarProps) {
+  const { t, language } = useI18n();
   const xpPercent =
     nextLevelXp > 0 ? Math.min(100, Math.max(0, Math.round((currentXp / nextLevelXp) * 100))) : 0;
   const xpLeft = Math.max(0, nextLevelXp - currentXp);
   const navItems: NavItem[] = [
     {
       id: 'dashboard',
-      label: 'Dashboard',
+      label: t('sidebar.dashboard'),
       icon: <DashboardIcon size={18} />,
     },
     {
       id: 'exams',
-      label: 'My Exams',
+      label: t('sidebar.myExams'),
       icon: <ExamsIcon size={18} />,
-      badge: activeExamsCount > 0 ? `${activeExamsCount} Active` : undefined,
+      badge: activeExamsCount > 0 ? t('sidebar.activeExamCount', { count: activeExamsCount }) : undefined,
       badgeVariant: 'amber',
     },
     {
       id: 'games',
-      label: 'Memory Games',
+      label: t('sidebar.memoryGames'),
       icon: <GamesIcon size={18} />,
-      badge: 'Arena',
+      badge: t('sidebar.arena'),
       badgeVariant: 'violet',
     },
     {
       id: 'progress',
-      label: 'Progress & Mastery',
+      label: t('sidebar.progressMastery'),
       icon: <ProgressIcon size={18} />,
     },
     {
       id: 'settings',
-      label: 'Settings',
+      label: t('sidebar.settings'),
       icon: <SettingsIcon size={18} />,
     },
   ];
@@ -91,7 +96,7 @@ export function Sidebar({
 
       <aside
         className={`sidebar ${isOpenMobile ? 'sidebar--open' : ''}`}
-        aria-label="Sidebar Navigation"
+        aria-label={t('sidebar.sidebarNavigation')}
       >
         {/* Brand header */}
         <div className="sidebar__brand">
@@ -99,22 +104,23 @@ export function Sidebar({
             <LogoIcon size={32} />
             <div className="sidebar__brand-text">
               <span className="sidebar__brand-title">RECALL QUEST</span>
-              <span className="sidebar__brand-subtitle">Mastery Engine</span>
+              <span className="sidebar__brand-subtitle">{t('sidebar.masteryEngine')}</span>
             </div>
           </div>
           <button
             type="button"
             className="sidebar__close-btn"
             onClick={onCloseMobile}
-            aria-label="Close navigation sidebar"
+            aria-label={t('sidebar.closeNavigationSidebar')}
           >
             <CloseIcon size={20} />
           </button>
         </div>
 
         {/* Navigation list */}
-        <nav className="sidebar__nav" aria-label="Main Menu">
+        <nav className="sidebar__nav" aria-label={t('sidebar.mainMenu')}>
           <ul className="sidebar__nav-list">
+            {liquidGlass && <GlassSelection as="li" selection={currentTab} />}
             {navItems.map((item) => {
               const isActive = currentTab === item.id;
               return (
@@ -150,16 +156,16 @@ export function Sidebar({
                 <ZapIcon size={16} />
               </div>
               <div className="sidebar__quest-meta">
-                <span className="sidebar__quest-title">Season 1: Novum</span>
-                <span className="sidebar__quest-rank">Lvl {userLevel} • {userTitle}</span>
+                <span className="sidebar__quest-title">{t('sidebar.season1Novum')}</span>
+                <span className="sidebar__quest-rank">{t('sidebar.lvlUserlevelUsertitle', { userLevel, userTitle })}</span>
               </div>
             </div>
             <div className="sidebar__quest-bar">
               <div className="sidebar__quest-bar-fill" style={{ width: `${xpPercent}%` }} />
             </div>
             <div className="sidebar__quest-footer">
-              <span>Next level: Lv {userLevel + 1}</span>
-              <span className="text-violet">{xpLeft.toLocaleString()} XP left</span>
+              <span>{t('sidebar.nextLevelLvValue', { value: userLevel + 1 })}</span>
+              <span className="text-violet">{t('sidebar.valueXpLeft', { value: xpLeft.toLocaleString(language) })}</span>
             </div>
           </div>
         </div>

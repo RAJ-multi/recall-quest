@@ -31,10 +31,10 @@ The app uses React, TypeScript and Vite. Firebase Hosting serves the static buil
 
 ## Hybrid inference and privacy
 
-The session summary starts with rule-based lessons for up to three selected mistakes. Each lesson provides corrective teaching and a short practice question or retry. Follow-up answers are evaluated locally without changing session grades, XP or review schedules.
+The session summary starts with rule-based lessons for up to three cards. Each lesson links the recorded mistake to a correction and a short practice question or retry. Practice answers are checked locally and do not affect session grades, XP or review schedules. Clicking an AI action starts the Firebase client and prepares the device model from a user gesture. **Analyze on this device only** uses `ONLY_ON_DEVICE`. After explicit consent for the current analysis, the hybrid action uses `PREFER_ON_DEVICE`, allowing the SDK to route to the cloud if the local model is unavailable. Hybrid analysis moves on after a brief preparation wait. Local preparation and generation have time limits, and the user can cancel a request. The UI reports the SDK’s actual inference source when available and labels rule-based results separately.
 
 - Exams, syllabi, study history, settings and chats are saved in browser storage. Optional authentication uses Supabase.
--  Consent applies to one Memory Coach request. A cloud request may send up to three selected card prompts, expected answers, learner responses, recorded grades and grading reasons to Google Gemini. Use synthetic study content for demonstrations.
+- Consent applies to one Memory Coach request. A cloud request may send up to three selected card prompts, expected answers, learner responses, recorded grades and grading reasons to Google Gemini. Use synthetic study content for demonstrations.
 - Voice Recall uses browser speech recognition, which may send microphone audio to the browser’s speech provider. Code Recall uses keyboard input.
 - **Clear Chat History** clears active conversations and invalidates pending replies. **Reset All Application Data** removes the active profile’s local study records and identifiable backups, including new scoped migration and corruption backups. It keeps the sign-in session, other profiles and older backups whose owner cannot be determined. To remove those older backups too, clear the site’s browser data. That clears all local profiles for the site and signs you out. Downloaded JSON exports are separate files.
 - Guest-to-account import is temporarily suspended. Guest records remain available in Guest Mode, where you can export them from Settings. Signing in opens the account’s separate study workspace.
@@ -75,6 +75,20 @@ npm audit --omit=dev
 
 `npm run build` creates a static site in `dist/`. `npm run preview` serves that build locally.
 
+### Interface localization
+
+Settings → Language & Region saves the locale in the current guest or account settings record. The sign-in screen uses the guest preference. English loads with the app, and other catalogs are bundled as separate chunks.
+
+Add interface messages to `src/i18n/locales/en.json` using a feature-prefixed key. Translate the same key in each locale file and retain its named placeholders. Use `{{value, display}}` for interpolated display data and `{{value, percent}}` for percentage points. For pluralized messages, pass a numeric `count` and supply the forms returned by `Intl.PluralRules(locale)`. The catalog tests check key coverage and placeholder parity. The non-English catalogs were drafted by machine translation and still need native-language review.
+
+Translate app-generated labels at the point of display. Pass learner-authored content through directly, including exam titles, notes and answers.
+
+## Known limitations
+
+- **Live cloud inference was verified. Live on-device inference remains unverified.** Chrome reported a stalled model installation, so there is no verified Gemini Nano 4 run. On-device availability depends on Chrome desktop version, device capability and the model download. [Firebase Web hybrid inference setup](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started)
+- Both npm audit views reported four high-severity package entries through `firebase` → Firestore and Firestore Compat → `@grpc/grpc-js` 1.9.16. One underlying high advisory concerns certificate validation in a Node gRPC server. The same dependency has a low advisory about server error details. The static site uses the Firebase App, App Check and AI Logic SDK entry points and runs no Node gRPC server. The advisories remain open in the lockfile. Upgrade to a compatible Firebase release when available and repeat the audit. [Certificate validation advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j) · [Server error disclosure advisory](https://github.com/advisories/GHSA-f596-whhp-79r4)
+
+
 ## Latest Feature Improvements
 
 - **Interactive Demo:** Experience Recall Quest immediately without registration or exam setup.
@@ -86,11 +100,6 @@ npm audit --omit=dev
 - **Automated Verification:** 110 passing automated tests, successful lint checks, and production builds.
 
 Cloud inference has been verified through actual Firebase AI Logic requests. On-device inference is implemented but remains unverified because Chrome's local model installation has not completed on the development device.
-
-## Known limitations
-
-- **Live cloud inference was verified. Live on-device inference remains unverified.** Chrome reported a stalled model installation, so there is no verified Gemini Nano 4 run. On-device availability depends on Chrome desktop version, device capability and the model download. [Firebase Web hybrid inference setup](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started)
-- Both npm audit views reported four high-severity package entries through `firebase` → Firestore and Firestore Compat → `@grpc/grpc-js` 1.9.16. One underlying high advisory concerns certificate validation in a Node gRPC server. The same dependency has a low advisory about server error details. The static site uses the Firebase App, App Check and AI Logic SDK entry points and runs no Node gRPC server. The advisories remain open in the lockfile. Upgrade to a compatible Firebase release when available and repeat the audit. [Certificate validation advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j) · [Server error disclosure advisory](https://github.com/advisories/GHSA-f596-whhp-79r4)
 
 ## Project history
 

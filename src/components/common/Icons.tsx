@@ -181,9 +181,9 @@ export function CheckCircleIcon({ size = 20, ...props }: IconProps) {
   );
 }
 
-export function ArrowRightIcon({ size = 16, ...props }: IconProps) {
+export function ArrowRightIcon({ size = 16, className, ...props }: IconProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+    <svg className={className ? `directional-icon ${className}` : 'directional-icon'} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
       <line x1="5" x2="19" y1="12" y2="12" />
       <polyline points="12 5 19 12 12 19" />
     </svg>
@@ -483,9 +483,9 @@ export function MessageSquareIcon({ size = 20, ...props }: IconProps) {
   );
 }
 
-export function SendIcon({ size = 18, ...props }: IconProps) {
+export function SendIcon({ size = 18, className, ...props }: IconProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+    <svg className={className ? `directional-icon ${className}` : 'directional-icon'} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
       <line x1="22" y1="2" x2="11" y2="13" />
       <polygon points="22 2 15 22 11 13 2 9 22 2" />
     </svg>
@@ -510,9 +510,9 @@ export function MailIcon({ size = 20, ...props }: IconProps) {
   );
 }
 
-export function LogOutIcon({ size = 20, ...props }: IconProps) {
+export function LogOutIcon({ size = 20, className, ...props }: IconProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+    <svg className={className ? `directional-icon ${className}` : 'directional-icon'} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
       <polyline points="16 17 21 12 16 7" />
       <line x1="21" y1="12" x2="9" y2="12" />

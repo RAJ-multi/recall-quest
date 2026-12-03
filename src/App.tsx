@@ -1,3 +1,5 @@
+import { translateMessage } from './i18n/translateMessage.ts';
+import { useI18n } from './i18n/useI18n.ts';
 import { useState, useEffect } from 'react';
 import type { NavTabId } from './components/layout/Sidebar.tsx';
 import type { ExamItem, ExamFormData } from './types/exam.ts';
@@ -33,25 +35,33 @@ import {
   createNewExam,
   clearSampleExamsOnly,
 } from './services/examStorage.ts';
-import { loadAppSettings, saveAppSettings } from './services/settingsStorage.ts';
+import { getEffectiveSettingsKey, loadAppSettings, saveAppSettings } from './services/settingsStorage.ts';
+import { LocaleProvider } from './i18n/LocaleProvider.tsx';
 import { applyThemeToDocument } from './services/themeService.ts';
 import { soundEffects } from './services/soundEffectsService.ts';
 import type { AppSettings } from './types/settings.ts';
 import { getSrsQueueSummary, buildSrsChallengeDeck } from './services/srsScheduler.ts';
 import { useCurrentTime } from './utils/useCurrentTime.ts';
+import { useGlassHighlights } from './utils/useGlassHighlights.ts';
 import { buildLiveDashboardData } from './services/dashboardMetricsService.ts';
+import { getEffectiveProfileKey, loadProfileCustomization, saveProfileCustomization } from './services/profileStorage.ts';
+import type { ProfileCustomization } from './types/profile.ts';
 import { SparklesIcon, ArrowRightIcon, AlertTriangleIcon, CloseIcon, BrainIcon } from './components/common/Icons.tsx';
 import './App.css';
+import './liquidGlass.css';
 
 /**
  * Inner authenticated application content.
  * Subscribes to storage namespace switches to re-hydrate state on user change.
  */
 function AuthenticatedApp() {
+  const { t, language, setPreference } = useI18n();
   const { user, signOut, error } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTabId>('dashboard');
   const [, setSessionRevision] = useState(0);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [profileKey] = useState(getEffectiveProfileKey);
+  const [profile, setProfile] = useState(() => loadProfileCustomization(profileKey));
 
   // Periodic timestamp hook
   const currentTime = useCurrentTime(60000);
@@ -69,6 +79,7 @@ function AuthenticatedApp() {
   const [settings, setSettings] = useState<AppSettings>(() => {
     return loadAppSettings().settings;
   });
+  const shellRef = useGlassHighlights(settings.liquidGlass, settings.reducedMotion);
 
   // Storage error and corruption warning banners
   const [storageError, setStorageError] = useState<string | null>(
@@ -98,12 +109,19 @@ function AuthenticatedApp() {
   const handleUpdateSettings = (newSettings: AppSettings) => {
     setSettings(newSettings);
     saveAppSettings(newSettings);
+    if (newSettings.language !== settings.language) setPreference(newSettings.language);
   };
 
   const srsSummary = getSrsQueueSummary();
   const studentProfile = getStudentProfile();
-  const data = buildLiveDashboardData(exams, srsSummary, user, studentProfile);
-  const userProfile = data.user;
+  const data = buildLiveDashboardData(exams, srsSummary, user, studentProfile, t, language);
+  const userProfile = profile.displayName ? { ...data.user, name: profile.displayName } : data.user;
+
+  const handleSaveProfile = (updated: ProfileCustomization) => {
+    if (!saveProfileCustomization(updated, profileKey)) return false;
+    setProfile(updated);
+    return true;
+  };
 
   const persistExamList = (updatedList: ExamItem[], failureMessage: string): boolean => {
     if (!storageResult.canSafelyWrite) {
@@ -223,10 +241,11 @@ function AuthenticatedApp() {
   };
 
   return (
-    <div className="app-shell">
+    <div ref={shellRef} className="app-shell" data-liquid-glass={settings.liquidGlass || undefined}>
       {/* Responsive Left Navigation Sidebar */}
       <Sidebar
         currentTab={activeTab}
+        liquidGlass={settings.liquidGlass}
         onSelectTab={setActiveTab}
         isOpenMobile={isMobileNavOpen}
         onCloseMobile={() => setIsMobileNavOpen(false)}
@@ -244,8 +263,12 @@ function AuthenticatedApp() {
           user={userProfile}
           onOpenMobileNav={() => setIsMobileNavOpen(true)}
           onSignOut={signOut}
-          isGuest={user?.isGuest}
-          avatarUrl={user?.avatarUrl}
+          account={user}
+          profile={profile}
+          totalXp={data.totalXp}
+          achievements={data.earnedAchievements}
+          reducedMotion={settings.reducedMotion}
+          onSaveProfile={handleSaveProfile}
         />
 
         {/* Global Storage Notices & Error Alerts */}
@@ -253,32 +276,32 @@ function AuthenticatedApp() {
           <div role="alert" className="storage-alert-banner storage-alert-banner--error">
             <div className="storage-alert-banner__content">
               <AlertTriangleIcon size={18} />
-              <span>{storageError}</span>
+              <span>{translateMessage(t, storageError)}</span>
             </div>
             <button
               type="button"
               className="storage-alert-banner__close"
               onClick={() => setStorageError(null)}
-              aria-label="Dismiss storage warning"
+              aria-label={t('app.dismissStorageWarning')}
             >
               <CloseIcon size={16} />
             </button>
           </div>
         )}
 
-        {error && <div role="alert" className="storage-alert-banner">{error}</div>}
+        {error && <div role="alert" className="storage-alert-banner">{translateMessage(t, error)}</div>}
 
         {corruptedStorageNotice && (
           <div role="status" className="storage-alert-banner storage-alert-banner--warning">
             <div className="storage-alert-banner__content">
               <AlertTriangleIcon size={18} />
-              <span>{corruptedStorageNotice}</span>
+              <span>{translateMessage(t, corruptedStorageNotice)}</span>
             </div>
             <button
               type="button"
               className="storage-alert-banner__close"
               onClick={() => setCorruptedStorageNotice(null)}
-              aria-label="Dismiss data integrity notice"
+              aria-label={t('app.dismissDataIntegrityNotice')}
             >
               <CloseIcon size={16} />
             </button>
@@ -295,7 +318,7 @@ function AuthenticatedApp() {
                 cardsDueCount={srsSummary.dueTodayCount + srsSummary.overdueCount}
                 estimatedMinutes={data.recallQueue.estimatedMinutes}
                 streakDays={data.streak.currentDays}
-                studentName={studentProfile?.displayName || (user && !user.isGuest ? user.fullName : undefined)}
+                studentName={profile.displayName || studentProfile?.displayName || (user && !user.isGuest ? user.fullName : undefined)}
                 activeDecksCount={exams.length}
                 isGuest={user?.isGuest}
               />
@@ -335,11 +358,9 @@ function AuthenticatedApp() {
                 <div className="dashboard-footer__inner">
                   <span className="dashboard-footer__badge">
                     <SparklesIcon size={14} />
-                    {user?.isGuest ? 'Guest Session' : 'Cloud Session Active'}
+                    {user?.isGuest ? t('app.guestSession') : t('app.cloudSessionActive')}
                   </span>
-                  <p className="dashboard-footer__note">
-                    Recall Quest v0.3.0 • Multi-User Storage Partitioning Active.
-                  </p>
+                  <p className="dashboard-footer__note">{t('app.recallQuestV030Multi')}</p>
                 </div>
               </footer>
             </div>
@@ -361,6 +382,7 @@ function AuthenticatedApp() {
           {activeTab === 'games' && (
             <MemoryGamesArena
               exams={exams}
+              liquidGlass={settings.liquidGlass}
               onSelectTab={setActiveTab}
               preselectedExamId={selectedExamId}
               preselectedTopicId={selectedTopicId}
@@ -397,14 +419,14 @@ function AuthenticatedApp() {
                 <div className="tab-placeholder-view__icon-wrap">
                   <SparklesIcon size={32} />
                 </div>
-                <h2>Module Scheduled</h2>
-                <p>The core Dashboard, My Exams, Memory Arena, Progress, and Settings modules are active.</p>
+                <h2>{t('app.moduleScheduled')}</h2>
+                <p>{t('app.theCoreDashboardMyExamsMemory')}</p>
                 <button
                   type="button"
                   className="btn btn--primary"
                   onClick={() => setActiveTab('dashboard')}
                 >
-                  <span>Return to Dashboard</span>
+                  <span>{t('app.returnToDashboard')}</span>
                   <ArrowRightIcon size={16} />
                 </button>
               </div>
@@ -435,6 +457,7 @@ function AuthenticatedApp() {
  * Explicitly guards against rendering previous user data during session transitions.
  */
 function AppRoot() {
+  const { t } = useI18n();
   const { status, user } = useAuth();
 
   if (status === 'loading') {
@@ -442,8 +465,8 @@ function AppRoot() {
       <div className="auth-loading-screen" role="status" aria-live="polite">
         <BrainIcon size={36} className="text-violet" style={{ marginBottom: '16px', opacity: 0.8 }} />
         <div className="auth-loading-spinner" aria-hidden="true" />
-        <h2 className="auth-loading-title">Initializing Recall Quest</h2>
-        <p className="auth-loading-desc">Synchronizing secure storage namespace...</p>
+        <h2 className="auth-loading-title">{t('app.initializingRecallQuest')}</h2>
+        <p className="auth-loading-desc">{t('app.synchronizingSecureStorageNamespace')}</p>
       </div>
     );
   }
@@ -486,8 +509,17 @@ function StudyWorkspace() {
 export function App() {
   return (
     <AuthProvider>
-      <AppRoot />
+      <LocalizedApp />
     </AuthProvider>
+  );
+}
+
+function LocalizedApp() {
+  useAuth();
+  return (
+    <LocaleProvider key={getEffectiveSettingsKey()}>
+      <AppRoot />
+    </LocaleProvider>
   );
 }
 

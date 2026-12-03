@@ -1,7 +1,12 @@
+import { formatSeconds } from '../../i18n/format.ts';
+import { translateMessage } from '../../i18n/translateMessage.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState, useEffect } from 'react';
 import type { RecallChallengeCard, RecallAttempt, GameSessionSummary } from '../../types/game.ts';
 import { evaluateRecallAnswer, getConcealedRecallPrompt, getRecallGrade, summarizeRecallAttempts } from '../../services/recallEvaluator.ts';
 import { soundEffects } from '../../services/soundEffectsService.ts';
+import { MemorizationContent, RecallIntegrityNotice, RecallAnswerInput } from './RecallIntegrity.tsx';
+import { useRecallIntegrity } from '../../utils/useRecallIntegrity.ts';
 import { Card } from '../common/Card.tsx';
 import { Badge } from '../common/Badge.tsx';
 import { ProgressBar } from '../common/ProgressBar.tsx';
@@ -43,6 +48,8 @@ function CodeRecallCardView({
   showXp,
   onCardAttempt,
 }: CodeRecallCardViewProps) {
+  const { t, language } = useI18n();
+  const { reportBlocked, showNotice } = useRecallIntegrity();
   const [step, setStep] = useState<StepState>('memorizing');
   const [secondsLeft, setSecondsLeft] = useState(memorizeSeconds);
   const [userTyped, setUserTyped] = useState('');
@@ -127,10 +134,8 @@ function CodeRecallCardView({
         <div className="game-phase game-phase--memorize">
           <div className="game-phase__badge-strip">
             <span className="game-phase__badge game-phase__badge--memorize">
-              <ClockIcon size={14} /> Memorize Phase
-            </span>
-            <span className="game-phase__timer-display">
-              Hiding in <strong>{secondsLeft}s</strong>
+              <ClockIcon size={14} />{" " + t('codeRecallGame.memorizePhase')}</span>
+            <span className="game-phase__timer-display">{t('codeRecallGame.hidingIn') + " "}<strong>{formatSeconds(secondsLeft, language)}</strong>
             </span>
           </div>
 
@@ -141,20 +146,22 @@ function CodeRecallCardView({
             />
           </div>
 
-          <div className="game-phase__prompt">
-            <span className="text-muted-label">Prompt</span>
-            <p className="game-phase__prompt-text">{card.prompt}</p>
-          </div>
+          <MemorizationContent onBlocked={reportBlocked}>
+            <div className="game-phase__prompt">
+              <span className="text-muted-label">{t('codeRecallGame.prompt')}</span>
+              <p className="game-phase__prompt-text">{card.prompt}</p>
+            </div>
 
-          <div className="game-concept-reveal-box">
-            <span className="game-concept-reveal-box__label">Target Concept:</span>
-            <h2 className="game-concept-reveal-box__term">{card.term}</h2>
-            {card.contextNotes && (
-              <p className="game-concept-reveal-box__notes">
-                <BrainIcon size={16} /> {card.contextNotes}
-              </p>
-            )}
-          </div>
+            <div className="game-concept-reveal-box">
+              <span className="game-concept-reveal-box__label">{t('codeRecallGame.targetConcept')}</span>
+              <h2 className="game-concept-reveal-box__term">{card.term}</h2>
+              {card.contextNotes && (
+                <p className="game-concept-reveal-box__notes">
+                  <BrainIcon size={16} /> {card.contextNotes}
+                </p>
+              )}
+            </div>
+          </MemorizationContent>
 
           <div className="game-phase__action-bar">
             <button
@@ -162,12 +169,10 @@ function CodeRecallCardView({
               className="btn btn--primary"
               onClick={handleSkipMemorize}
             >
-              <span>Ready to Recall Now</span>
+              <span>{t('codeRecallGame.readyToRecallNow')}</span>
               <ArrowRightIcon size={16} />
             </button>
-            <span className="text-muted-tiny">
-              Tip: Commit the spelling and sequence to working memory before the timer expires.
-            </span>
+            <span className="text-muted-tiny">{t('codeRecallGame.tipCommitTheSpellingAndSequence')}</span>
           </div>
         </div>
       )}
@@ -180,28 +185,25 @@ function CodeRecallCardView({
         }}>
           <div className="game-phase__badge-strip">
             <span className="game-phase__badge game-phase__badge--recall">
-              <KeyboardIcon size={14} /> Active Recall Phase
-            </span>
-            <span className="text-muted-tiny">Answer concealed — type from memory</span>
+              <KeyboardIcon size={14} />{" " + t('codeRecallGame.activeRecallPhase')}</span>
+            <span className="text-muted-tiny">{t('codeRecallGame.answerConcealedTypeFromMemory')}</span>
           </div>
 
           <div className="game-phase__prompt">
-            <span className="text-muted-label">Recall Prompt</span>
+            <span className="text-muted-label">{t('codeRecallGame.recallPrompt')}</span>
             <p className="game-phase__prompt-text">{getConcealedRecallPrompt(card)}</p>
           </div>
 
           <div className="game-concept-hidden-box">
             <div className="game-concept-hidden-box__lock">
               <BrainIcon size={24} />
-              <span>Concept Concealed in Long-Term Buffer</span>
+              <span>{t('codeRecallGame.conceptConcealedInLongTermBuffer')}</span>
             </div>
           </div>
 
           <div className="game-input-group">
-            <label htmlFor="code-recall-input" className="game-input-group__label">
-              Type the exact target term or phrase:
-            </label>
-            <input
+            <label htmlFor="code-recall-input" className="game-input-group__label">{t('codeRecallGame.typeTheExactTargetTermOr')}</label>
+            <RecallAnswerInput
               id="code-recall-input"
               autoFocus
               type="text"
@@ -209,9 +211,10 @@ function CodeRecallCardView({
               autoCorrect="off"
               spellCheck="false"
               className="game-input-group__field"
-              placeholder="Type here..."
+              placeholder={t('codeRecallGame.typeHere')}
               value={userTyped}
-              onChange={(e) => setUserTyped(e.target.value)}
+              onValueChange={setUserTyped}
+              onBlocked={reportBlocked}
             />
           </div>
 
@@ -221,52 +224,46 @@ function CodeRecallCardView({
               className="btn btn--primary btn--lg"
               disabled={userTyped.trim().length === 0}
             >
-              <span>Verify Recall</span>
+              <span>{t('codeRecallGame.verifyRecall')}</span>
               <CheckIcon size={18} />
             </button>
             <button
               type="button"
               className="btn btn--ghost btn--sm"
               onClick={() => handleSubmitRecall('')}
-            >
-              I Don&apos;t Remember (Give Up)
-            </button>
+            >{t('codeRecallGame.iDonTRememberGiveUp')}</button>
           </div>
         </form>
       )}
+
+      {step !== 'evaluating' && <RecallIntegrityNotice visible={showNotice} />}
 
       {/* Phase 3: Instant Evaluation & Diff */}
       {step === 'evaluating' && attempt && (
         <div className="game-phase game-phase--evaluating">
           <div className="game-phase__badge-strip">
             {grade === 'correct' ? (
-              <Badge variant="emerald" icon={<CheckIcon size={14} />}>
-                Exact Synaptic Retrieval{showXp && ` (+${attempt.evaluation.xpAwarded} XP)`}
+              <Badge variant="emerald" icon={<CheckIcon size={14} />}>{t('codeRecallGame.exactSynapticRetrieval')}{showXp && t('codeRecallGame.xpawardedXp', { xpAwarded: attempt.evaluation.xpAwarded })}
               </Badge>
             ) : grade === 'partial' ? (
-              <Badge variant="amber" icon={<ZapIcon size={14} />}>
-                Partial Match ({attempt.evaluation.accuracyPercentage}% credit){showXp && ` (+${attempt.evaluation.xpAwarded} XP)`}
+              <Badge variant="amber" icon={<ZapIcon size={14} />}>{t('codeRecallGame.partialMatchAccuracypercentageCredit', { accuracyPercentage: attempt.evaluation.accuracyPercentage })}{showXp && t('codeRecallGame.xpawardedXp', { xpAwarded: attempt.evaluation.xpAwarded })}
               </Badge>
             ) : (
-              <Badge variant="rose" icon={<XIcon size={14} />}>
-                Missed
-              </Badge>
+              <Badge variant="rose" icon={<XIcon size={14} />}>{t('codeRecallGame.missed')}</Badge>
             )}
-            <span className="text-muted-tiny">
-              Time taken: {(attempt.timeSpentMs / 1000).toFixed(1)}s
-            </span>
+            <span className="text-muted-tiny">{t('codeRecallGame.timeTakenValueS', { value: new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(attempt.timeSpentMs / 1000) })}</span>
           </div>
 
           <div className="game-eval-comparison-panel">
             <div className="game-eval-comparison-col">
-              <span className="text-muted-label">Expected Concept:</span>
+              <span className="text-muted-label">{t('codeRecallGame.expectedConcept')}</span>
               <p className="game-eval-comparison__term game-eval-comparison__term--expected">
                 {attempt.expectedTerm}
               </p>
             </div>
 
             <div className="game-eval-comparison-col">
-              <span className="text-muted-label">Your Typed Input:</span>
+              <span className="text-muted-label">{t('codeRecallGame.yourTypedInput')}</span>
               <p
                 className={`game-eval-comparison__term ${
                   grade !== 'missed'
@@ -274,7 +271,7 @@ function CodeRecallCardView({
                     : 'game-eval-comparison__term--incorrect'
                 }`}
               >
-                {attempt.userResponse || <em className="text-muted">(Blank attempt)</em>}
+                {attempt.userResponse || <em className="text-muted">{t('codeRecallGame.blankAttempt')}</em>}
               </p>
             </div>
           </div>
@@ -282,8 +279,8 @@ function CodeRecallCardView({
           {/* Character & Word Diff Visualization */}
           {grade !== 'correct' && (
             <div className="game-diff-breakdown">
-              <span className="text-muted-label">Precision Analysis:</span>
-              <div className="game-diff-chips" aria-label="Visual character match breakdown">
+              <span className="text-muted-label">{t('codeRecallGame.precisionAnalysis')}</span>
+              <div className="game-diff-chips" aria-label={t('codeRecallGame.visualCharacterMatchBreakdown')}>
                 {attempt.evaluation.diffSegments.map((segment, idx) => (
                   <span
                     key={idx}
@@ -298,7 +295,7 @@ function CodeRecallCardView({
 
           <div className="game-eval-feedback-callout">
             <SparklesIcon size={18} />
-            <p>{attempt.evaluation.feedbackMessage}</p>
+            <p>{translateMessage(t, attempt.evaluation.feedbackMessage)}</p>
           </div>
 
           <div className="game-phase__action-bar">
@@ -309,11 +306,11 @@ function CodeRecallCardView({
               autoFocus
             >
               <span>
-                {cardIndex + 1 < totalCards ? 'Next Recall Card' : 'View Session Results'}
+                {cardIndex + 1 < totalCards ? t('codeRecallGame.nextRecallCard') : t('codeRecallGame.viewSessionResults')}
               </span>
               <ArrowRightIcon size={18} />
             </button>
-            <span className="text-muted-tiny">Press Enter to continue</span>
+            <span className="text-muted-tiny">{t('codeRecallGame.pressEnterToContinue')}</span>
           </div>
         </div>
       )}
@@ -328,6 +325,7 @@ export function CodeRecallGame({
   onSessionComplete,
   onCancel,
 }: CodeRecallGameProps) {
+  const { t } = useI18n();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [attempts, setAttempts] = useState<RecallAttempt[]>([]);
   const [sessionStartTime] = useState<number>(() => Date.now());
@@ -366,25 +364,17 @@ export function CodeRecallGame({
       {/* Top Session Progress Bar & Meta */}
       <div className="game-stage-header">
         <div className="game-stage-header__meta">
-          <Badge variant="violet" icon={<KeyboardIcon size={14} />}>
-            Code Recall Arena
-          </Badge>
-          <span className="game-stage-header__exam-label">
-            Recall session
-          </span>
+          <Badge variant="violet" icon={<KeyboardIcon size={14} />}>{t('codeRecallGame.codeRecallArena')}</Badge>
+          <span className="game-stage-header__exam-label">{t('codeRecallGame.recallSession')}</span>
         </div>
         <div className="game-stage-header__actions">
-          <span className="game-stage-header__counter">
-            Card <strong>{currentIndex + 1}</strong> of {deck.length}
-          </span>
+          <span className="game-stage-header__counter">{t('codeRecallGame.card') + " "}<strong>{currentIndex + 1}</strong>{" " + t('codeRecallGame.ofLength', { length: deck.length })}</span>
           <button
             type="button"
             className="btn btn--outline btn--sm"
             onClick={onCancel}
-            aria-label="Exit current game session"
-          >
-            Exit Game
-          </button>
+            aria-label={t('codeRecallGame.exitCurrentGameSession')}
+          >{t('codeRecallGame.exitGame')}</button>
         </div>
       </div>
 

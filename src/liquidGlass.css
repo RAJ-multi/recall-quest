@@ -1,0 +1,244 @@
+[data-liquid-glass] {
+  --glass-face: rgb(23 32 51 / 76%);
+  --glass-overlay: rgb(18 26 43 / 91%);
+  --glass-edge: rgb(196 220 255 / 21%);
+  --glass-glint: rgb(227 242 255 / 16%);
+  --glass-wash: rgb(171 207 255 / 9%);
+  --glass-sheen: linear-gradient(145deg, var(--glass-wash), transparent 46%);
+  --glass-rim: inset 0 1px 0 var(--glass-glint);
+  --glass-track: rgb(5 12 24 / 46%);
+  --glass-lens: rgb(65 82 113 / 62%);
+  --glass-reflection: rgb(231 245 255 / 47%);
+  --glass-shade: rgb(5 13 28 / 48%);
+  --glass-pointer: rgb(216 236 255 / 19%);
+  --text-dim: #a0afc4;
+  background-image:
+    radial-gradient(ellipse at 12% 0%, var(--violet-glow), transparent 38rem),
+    radial-gradient(ellipse at 95% 24rem, var(--cyan-soft), transparent 34rem);
+}
+
+[data-theme='light'] [data-liquid-glass] {
+  --glass-face: rgb(255 255 255 / 72%);
+  --glass-overlay: rgb(249 252 255 / 93%);
+  --glass-edge: rgb(64 86 122 / 24%);
+  --glass-glint: rgb(255 255 255 / 94%);
+  --glass-wash: rgb(255 255 255 / 52%);
+  --glass-track: rgb(151 174 209 / 20%);
+  --glass-lens: rgb(255 255 255 / 76%);
+  --glass-reflection: rgb(255 255 255 / 98%);
+  --glass-shade: rgb(42 68 116 / 23%);
+  --glass-pointer: rgb(255 255 255 / 55%);
+  --text-dim: #526078;
+  --text-muted: #475569;
+  --violet-light: #49347c;
+  --emerald-light: #116347;
+  --amber-primary: #854900;
+  --rose-primary: #b91c48;
+  --cyan-primary: #096377;
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  [data-theme='light'] [data-liquid-glass] {
+    --violet-light: color-mix(in srgb, var(--violet-primary) 50%, #172036);
+  }
+}
+
+[data-theme='light'] [data-liquid-glass] :is(.sidebar__brand-title, .today-recall-card__big-num, .text-gradient) {
+  background-image: linear-gradient(135deg, var(--text-main), var(--violet-light));
+}
+
+[data-theme='light'] [data-liquid-glass] .text-highlight {
+  color: var(--violet-light);
+}
+
+[data-liquid-glass] :is(.sidebar, .dashboard-header, .dashboard-notifications__panel,
+  .modal-container, .settings-modal, .chat-drawer-container,
+  .dashboard-card, .metric-card, .welcome-hero, .sidebar__quest-card) {
+  background: var(--glass-sheen), var(--glass-face);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-rim), var(--shadow-sm);
+}
+
+/* Overlapping surfaces start opaque so content beneath never competes with text. */
+[data-liquid-glass] :is(.sidebar, .dashboard-header, .dashboard-notifications__panel,
+  .modal-container, .settings-modal, .chat-drawer-container) {
+  background-color: var(--bg-card);
+}
+
+[data-liquid-glass] :is(.modal-backdrop, .settings-modal-backdrop, .sidebar-backdrop, .chat-drawer-backdrop) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  /* Only overlapping surfaces sample the backdrop. Cards and buttons share the static sheen. */
+  [data-liquid-glass] :is(.sidebar, .dashboard-header, .modal-container, .settings-modal, .chat-drawer-container) {
+    background-color: var(--glass-overlay);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+}
+
+[data-liquid-glass] :is(.btn, .dashboard-header__action-btn) {
+  box-shadow: var(--glass-rim), inset 0 0 0 1px var(--glass-edge);
+}
+
+[data-liquid-glass] :is(.btn--outline, .btn--secondary, .btn--ghost, .dashboard-header__action-btn) {
+  background-image: var(--glass-sheen);
+}
+
+[data-liquid-glass] :is(.settings-segmented-control, .sidebar__nav-list, .arena-mode-grid) {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-liquid-glass] .settings-segmented-control {
+  border-radius: var(--radius-full);
+  border-color: var(--glass-edge);
+  background: linear-gradient(180deg, var(--glass-wash), transparent), var(--glass-track);
+  box-shadow: inset 0 2px 5px var(--glass-shade), 0 1px 0 var(--glass-glint);
+}
+
+[data-liquid-glass] :is(.settings-segmented-btn, .sidebar__nav-link) {
+  border-radius: var(--radius-full);
+}
+
+[data-liquid-glass] .settings-segmented-btn--active {
+  color: var(--text-main) !important;
+  background: var(--violet-soft);
+  box-shadow: var(--glass-rim);
+}
+
+[data-liquid-glass] .sidebar__nav-link {
+  border: 1px solid transparent;
+}
+
+[data-liquid-glass] .arena-mode-card {
+  border-radius: var(--radius-xl);
+  background: var(--glass-sheen), var(--glass-track);
+  border-color: var(--glass-edge);
+  transform: none;
+}
+
+[data-liquid-glass] .arena-mode-card--active {
+  border-color: var(--border-accent);
+}
+
+[data-liquid-glass] .arena-mode-card:focus-visible {
+  outline: 2px solid var(--violet-light);
+  outline-offset: 2px;
+}
+
+[data-liquid-glass] .glass-selection {
+  position: absolute;
+  z-index: -1;
+  transition-property: none;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-edge);
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 30% -45%, var(--glass-reflection), transparent 70%),
+    radial-gradient(ellipse at 88% 145%, var(--glass-reflection), transparent 65%),
+    linear-gradient(160deg, var(--glass-wash), transparent 50%, var(--violet-soft)),
+    var(--glass-lens);
+  box-shadow:
+    inset 0 1px 1px var(--glass-reflection),
+    inset 0 -2px 4px var(--glass-shade),
+    inset 1px 0 2px var(--glass-glint),
+    0 2px 6px var(--glass-shade);
+}
+
+[data-liquid-glass] .arena-mode-grid .glass-selection {
+  border-radius: var(--radius-xl);
+}
+
+/* The existing selected styles also serve as a fallback when the track has no layout. */
+[data-liquid-glass] :is(.settings-segmented-control, .sidebar__nav-list, .arena-mode-grid):has(> .glass-selection:not([hidden])) :is(
+  .settings-segmented-btn--active, .sidebar__nav-link--active, .arena-mode-card--active
+) {
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-liquid-glass] .settings-toggle__thumb {
+  background: linear-gradient(155deg, white 20%, #cdd9ec 100%);
+  box-shadow: inset 0 1px 1px white, 0 1px 4px var(--glass-shade);
+}
+
+[data-liquid-glass] :is(.metric-card:hover, .btn--primary:hover) {
+  transform: none;
+}
+
+@media (hover: hover) {
+  [data-liquid-glass] :is(.btn:enabled, .dashboard-header__action-btn):hover {
+    box-shadow: var(--glass-rim), inset 0 0 0 1px var(--border-accent-glow);
+  }
+
+  [data-liquid-glass] :is(.dashboard-card, .metric-card):hover {
+    border-color: var(--border-accent-glow);
+  }
+}
+
+[data-liquid-glass] :is(.btn, .settings-segmented-btn) {
+  position: relative;
+}
+
+/* The reflection is clipped to the control without clipping its keyboard focus ring. */
+@media (any-hover: hover) {
+  [data-liquid-glass] :is(.btn, .dashboard-header__action-btn, .settings-toggle,
+    .settings-segmented-btn, .sidebar__nav-link, .arena-mode-card) {
+    isolation: isolate;
+  }
+
+  [data-liquid-glass] :is(.btn, .dashboard-header__action-btn, .settings-toggle,
+    .settings-segmented-btn, .sidebar__nav-link, .arena-mode-card)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(ellipse 6rem 2.5rem at var(--glass-pointer-x, 50%) var(--glass-pointer-y, 0%),
+      var(--glass-pointer), transparent);
+  }
+
+  [data-liquid-glass] :is(.btn, .dashboard-header__action-btn, .settings-toggle,
+    .settings-segmented-btn, .sidebar__nav-link, .arena-mode-card):hover:not(:disabled)::after {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion]) [data-liquid-glass] :is(.btn, .dashboard-header__action-btn, .settings-toggle,
+    .settings-segmented-btn, .sidebar__nav-link, .arena-mode-card) {
+    transition: transform 240ms cubic-bezier(0.18, 0.85, 0.3, 1.25), color 140ms ease, border-color 140ms ease;
+  }
+
+  :root:not([data-reduced-motion]) [data-liquid-glass] :is(.btn, .dashboard-header__action-btn, .settings-toggle,
+    .settings-segmented-btn, .sidebar__nav-link, .arena-mode-card):active:not(:disabled) {
+    transform: scale(0.975);
+    transition-duration: 90ms;
+  }
+
+  :root:not([data-reduced-motion]) [data-liquid-glass] :is(.btn, .dashboard-header__action-btn, .settings-toggle,
+    .settings-segmented-btn, .sidebar__nav-link, .arena-mode-card)::after {
+    transition: opacity 170ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-liquid-glass] .glass-selection {
+    transform: none !important;
+  }
+}
+
+[data-reduced-motion] [data-liquid-glass] .glass-selection {
+  transform: none !important;
+}
+
+@media (forced-colors: active) {
+  [data-liquid-glass] .glass-selection {
+    border: 2px solid Highlight;
+  }
+}

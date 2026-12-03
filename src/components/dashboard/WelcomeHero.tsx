@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { SparklesIcon, BrainIcon, PlayIcon, TargetIcon } from '../common/Icons.tsx';
 import { Badge } from '../common/Badge.tsx';
 
@@ -20,58 +21,51 @@ export function WelcomeHero({
   activeDecksCount = 0,
   isGuest = false,
 }: WelcomeHeroProps) {
+  const { t } = useI18n();
   const firstName =
     studentName && studentName.trim().length > 0
       ? studentName.trim().split(' ')[0]
       : null;
 
   return (
-    <section className="welcome-hero" aria-label="Motivational Welcome">
+    <section className="welcome-hero" aria-label={t('welcomeHero.motivationalWelcome')}>
       <div className="welcome-hero__content">
         <div className="welcome-hero__badge-row">
-          <Badge variant="violet" icon={<SparklesIcon size={14} />}>
-            High-Yield Spaced Repetition
-          </Badge>
+          <Badge variant="violet" icon={<SparklesIcon size={14} />}>{t('welcomeHero.highYieldSpacedRepetition')}</Badge>
           <Badge variant="neutral">
-            {isGuest ? 'Offline Guest Workspace' : 'Personal Study Workspace'}
+            {isGuest ? t('welcomeHero.offlineGuestWorkspace') : t('welcomeHero.personalStudyWorkspace')}
           </Badge>
         </div>
 
         <h2 className="welcome-hero__heading">
           {firstName
-            ? `Welcome back, ${firstName}. Precision memory, reinforced into intuition.`
-            : 'Precision memory, reinforced into intuition.'}
+            ? t('welcomeHero.welcomeBackFirstnamePrecisionMemoryReinforced', { firstName })
+            : t('welcomeHero.precisionMemoryReinforcedIntoIntuition')}
         </h2>
 
-        <p className="welcome-hero__message">
-          Spaced retrieval locks in difficult pathways before stress compromises recall.
-          You have <strong className="text-highlight">{cardsDueCount} high-priority cards</strong> scheduled
-          today to safeguard your <strong className="text-highlight">{streakDays}-day streak</strong> and
-          advance exam readiness.
-        </p>
+        <p className="welcome-hero__message">{t('welcomeHero.spacedRetrievalLocksInDifficultPathways') + " "}<strong className="text-highlight">{t('welcomeHero.cardsduecountHighPriorityCards', { cardsDueCount })}</strong>{" " + t('welcomeHero.scheduledTodayToSafeguardYour') + " "}<strong className="text-highlight">{t('welcomeHero.streakdaysDayStreak', { streakDays })}</strong>{" " + t('welcomeHero.andAdvanceExamReadiness')}</p>
 
         <div className="welcome-hero__actions">
           <button
             type="button"
             className="btn btn--primary welcome-hero__cta"
             onClick={onStartRecallClick}
-            aria-label="Start today's recall session"
+            aria-label={t('welcomeHero.startTodaySRecallSession')}
           >
             <PlayIcon size={16} />
-            <span>Start Today&apos;s Recall</span>
-            <span className="btn__subtext">~{estimatedMinutes} mins</span>
+            <span>{t('welcomeHero.startTodaySRecall')}</span>
+            <span className="btn__subtext">{t('welcomeHero.estimatedminutesMins', { estimatedMinutes })}</span>
           </button>
 
           <div className="welcome-hero__quick-meta">
             <span className="welcome-hero__stat-chip">
               <BrainIcon size={16} />
               <span>
-                {activeDecksCount} {activeDecksCount === 1 ? 'active deck' : 'active decks'} queued
-              </span>
+                {activeDecksCount} {activeDecksCount === 1 ? t('welcomeHero.activeDeck') : t('welcomeHero.activeDecks')}{" " + t('welcomeHero.queued')}</span>
             </span>
             <span className="welcome-hero__stat-chip">
               <TargetIcon size={16} />
-              <span>90% accuracy target</span>
+              <span>{t('welcomeHero.90AccuracyTarget')}</span>
             </span>
           </div>
         </div>

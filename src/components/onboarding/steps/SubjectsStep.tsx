@@ -1,3 +1,5 @@
+import { useI18n } from '../../../i18n/useI18n.ts';
+import { translateMessage } from '../../../i18n/translateMessage.ts';
 import { useState } from 'react';
 import { ArrowRightIcon, PlusIcon, XIcon } from '../../common/Icons.tsx';
 
@@ -29,6 +31,7 @@ export function SubjectsStep({
   onBack,
   onSkip,
 }: SubjectsStepProps) {
+  const { t } = useI18n();
   const [selected, setSelected] = useState<string[]>(initialSubjects);
   const [customInput, setCustomInput] = useState('');
 
@@ -51,12 +54,10 @@ export function SubjectsStep({
 
   return (
     <div className="onboarding-step">
-      <h2 className="onboarding-step__title">What are you studying?</h2>
-      <p className="onboarding-step__subtitle">
-        Pick your focus subjects or add your own. You can update these anytime.
-      </p>
+      <h2 className="onboarding-step__title">{t('subjectsStep.whatAreYouStudying')}</h2>
+      <p className="onboarding-step__subtitle">{t('subjectsStep.pickYourFocusSubjectsOrAdd')}</p>
 
-      <div className="onboarding-chip-grid" role="group" aria-label="Suggested study subjects">
+      <div className="onboarding-chip-grid" role="group" aria-label={t('subjectsStep.suggestedStudySubjects')}>
         {SUGGESTED_SUBJECTS.map((subject) => {
           const isActive = selected.includes(subject);
           return (
@@ -67,7 +68,7 @@ export function SubjectsStep({
               onClick={() => toggleSubject(subject)}
               aria-pressed={isActive}
             >
-              {subject}
+              {translateMessage(t, subject)}
             </button>
           );
         })}
@@ -77,7 +78,7 @@ export function SubjectsStep({
             type="button"
             className="onboarding-chip onboarding-chip--active"
             onClick={() => toggleSubject(subject)}
-            aria-label={`Remove ${subject}`}
+            aria-label={t('subjectsStep.removeSubject', { subject })}
           >
             <span>{subject}</span>
             <XIcon size={13} />
@@ -86,15 +87,13 @@ export function SubjectsStep({
       </div>
 
       <div className="onboarding-form-group">
-        <label htmlFor="onboarding-custom-subject" className="onboarding-label">
-          Add another subject
-        </label>
+        <label htmlFor="onboarding-custom-subject" className="onboarding-label">{t('subjectsStep.addAnotherSubject')}</label>
         <div className="onboarding-inline-add">
           <input
             id="onboarding-custom-subject"
             type="text"
             className="onboarding-input"
-            placeholder="e.g., Neuroanatomy, Constitutional Law"
+            placeholder={t('subjectsStep.eGNeuroanatomyConstitutionalLaw')}
             value={customInput}
             onChange={(e) => setCustomInput(e.target.value)}
             onKeyDown={(e) => {
@@ -112,25 +111,21 @@ export function SubjectsStep({
             disabled={!customInput.trim()}
           >
             <PlusIcon size={16} />
-            <span>Add</span>
+            <span>{t('subjectsStep.add')}</span>
           </button>
         </div>
       </div>
 
       <div className="onboarding-step__actions">
-        <button type="button" className="btn btn--ghost" onClick={onBack}>
-          Back
-        </button>
+        <button type="button" className="btn btn--ghost" onClick={onBack}>{t('subjectsStep.back')}</button>
         <div className="onboarding-step__actions-right">
-          <button type="button" className="btn btn--ghost" onClick={onSkip}>
-            Skip
-          </button>
+          <button type="button" className="btn btn--ghost" onClick={onSkip}>{t('subjectsStep.skip')}</button>
           <button
             type="button"
             className="btn btn--primary"
             onClick={() => onContinue(selected)}
           >
-            <span>Continue</span>
+            <span>{t('subjectsStep.continue')}</span>
             <ArrowRightIcon size={16} />
           </button>
         </div>

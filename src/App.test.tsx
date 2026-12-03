@@ -9,6 +9,7 @@ import { CHATS_STORAGE_KEY, createNewConversation } from './services/chatStorage
 import type { AuthCallback } from './services/authCallbackUtils.ts';
 import { createNewExam, createNewTopic, EXAM_STORAGE_KEY } from './services/examStorage.ts';
 import { SETTINGS_STORAGE_KEY } from './services/settingsStorage.ts';
+import { PROFILE_STORAGE_KEY } from './services/profileStorage.ts';
 import { intelligentCoachService } from './services/intelligentCoachService.ts';
 import { ONBOARDING_STORAGE_KEY } from './services/onboardingStorage.ts';
 import { storageNamespace } from './services/storageNamespace.ts';
@@ -69,6 +70,11 @@ beforeEach(() => {
   auth.initialize.mockResolvedValue({ error: null });
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  // jsdom lacks native modal operations. Focus and layout are also checked in Chrome.
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true; } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; } },
+  });
   auth.getSession.mockResolvedValue({ data: { session: makeSession('alice') }, error: null });
   localStorage.clear();
   seedProfile('alice', 'Alice private notes');
@@ -85,6 +91,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
 });
 
 async function click(label: string) {
@@ -159,6 +167,222 @@ async function reloadApp() {
   await act(async () => root.render(<App />));
 }
 
+describe('profile customizations', () => {
+  const accountProfileKey = `u_alice_${PROFILE_STORAGE_KEY}`;
+  const profileDialog = () => container.querySelector<HTMLDialogElement>('dialog.profile-popover[open]');
+  const nameInput = () => profileDialog()!.querySelector<HTMLInputElement>('input[maxlength="60"]')!;
+
+  beforeEach(() => {
+    localStorage.setItem(`u_alice_${SETTINGS_STORAGE_KEY}`, JSON.stringify({ reducedMotion: true }));
+    localStorage.setItem(`u_bob_${SETTINGS_STORAGE_KEY}`, JSON.stringify({ reducedMotion: true }));
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ reducedMotion: true }));
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify({ completedAt: NOW }));
+  });
+
+  async function openProfile() {
+    await click('Customize profile');
+    await vi.waitFor(() => expect(profileDialog()).toBeTruthy());
+  }
+
+  async function fill(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
+    await act(async () => {
+      const prototype = element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+      Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+
+  it('anchors to the header trigger, manages focus, and protects a draft from dismissal', async () => {
+    await act(async () => root.render(<App />));
+    const trigger = container.querySelector<HTMLButtonElement>('.profile-trigger')!;
+    await openProfile();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(profileDialog()!.querySelector('h2'));
+
+    await fill(nameInput(), 'Draft Scholar');
+    expect(profileDialog()!.querySelector('.profile-preview strong')?.textContent).toBe('Draft Scholar');
+    expect(container.querySelector('.dashboard-header__title')?.textContent).toContain('alice');
+    await act(async () => profileDialog()!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(profileDialog()!.textContent).toContain('Discard your unsaved profile changes?');
+    expect(document.activeElement?.textContent).toBe('Keep editing');
+    await click('Keep editing');
+    expect(nameInput().value).toBe('Draft Scholar');
+    await click('Cancel');
+    await click('Discard changes');
+    expect(profileDialog()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(localStorage.getItem(accountProfileKey)).toBeNull();
+
+    await openProfile();
+    await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(profileDialog()).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('saves name, bio and avatar color without changing account data or progression', async () => {
+    const session = makeSession('alice');
+    session.user.email = 'alice@example.test';
+    auth.getSession.mockResolvedValue({ data: { session }, error: null });
+    localStorage.setItem(`u_alice_${ANALYTICS_STORAGE_KEY}`, JSON.stringify([{
+      sessionId: 'first-profile-recall', mode: 'code', examId: 'previous-exam',
+      examTitle: 'Algebra', subject: 'Math', startedAt: NOW, endedAt: NOW,
+      totalCards: 5, correctCount: 5, accuracyPercentage: 100, totalXp: 125,
+      attempts: [], missedCards: [],
+    }]));
+    await act(async () => root.render(<App />));
+    await openProfile();
+    expect(profileDialog()!.querySelector('.profile-details')?.textContent).toContain('alice@example.test');
+    expect(profileDialog()!.querySelector('.profile-details')?.textContent).toContain('125');
+    expect(profileDialog()!.textContent).toContain('First recall session');
+    expect(profileDialog()!.textContent).not.toContain('Reached level five');
+    await fill(nameInput(), '  Ada Scholar  ');
+    await fill(profileDialog()!.querySelector('textarea')!, 'Learning in small steps.');
+    await act(async () => profileDialog()!.querySelector<HTMLInputElement>('input[aria-label="Teal"]')!.click());
+    await click('Save profile');
+
+    expect(profileDialog()).toBeNull();
+    expect(container.querySelector('.dashboard-header__title')?.textContent).toContain('Ada Scholar');
+    expect(container.querySelector('.welcome-hero__heading')?.textContent).toContain('Ada');
+    expect(container.querySelector('.profile-trigger [data-avatar-color]')?.getAttribute('data-avatar-color')).toBe('teal');
+    expect(JSON.parse(localStorage.getItem(accountProfileKey)!)).toEqual({
+      version: 1, displayName: 'Ada Scholar', bio: 'Learning in small steps.', color: 'teal',
+    });
+    expect(container.textContent).not.toContain('alice@example.test');
+    expect(session.user.user_metadata.full_name).toBe('alice');
+
+    await reloadApp();
+    await openProfile();
+    expect(nameInput().value).toBe('Ada Scholar');
+    expect(profileDialog()!.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Learning in small steps.');
+  });
+
+  it('isolates account and guest customizations, including when identities change with the panel open', async () => {
+    localStorage.setItem(accountProfileKey, JSON.stringify({ version: 1, displayName: 'Alice Local', bio: 'Alice private bio', color: 'violet' }));
+    await act(async () => root.render(<App />));
+    await openProfile();
+    await fill(nameInput(), 'Abandoned draft');
+    await act(async () => auth.callback?.('SIGNED_IN', makeSession('bob')));
+    expect(profileDialog()).toBeNull();
+    expect(container.textContent).not.toContain('Alice Local');
+    await openProfile();
+    expect(nameInput().value).toBe('bob');
+    expect(profileDialog()!.textContent).not.toContain('Alice private bio');
+
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    await act(async () => auth.callback?.('SIGNED_OUT', null));
+    await click('Explore as Guest without an account →');
+    await openProfile();
+    expect(profileDialog()!.textContent).toContain('No email on this profile');
+    await fill(nameInput(), 'Guest Local');
+    await click('Save profile');
+    await reloadApp();
+    expect(container.querySelector('.profile-trigger')?.textContent).toContain('Guest Local');
+    expect(JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY)!).displayName).toBe('Guest Local');
+    expect(JSON.parse(localStorage.getItem(accountProfileKey)!).displayName).toBe('Alice Local');
+    expect(localStorage.getItem(`u_bob_${PROFILE_STORAGE_KEY}`)).toBeNull();
+  });
+
+  it('can remove and restore a provider photo without writing to account metadata', async () => {
+    const session = makeSession('alice');
+    const avatarUrl = 'https://example.test/avatar.png';
+    session.user.user_metadata.avatar_url = avatarUrl;
+    auth.getSession.mockResolvedValue({ data: { session }, error: null });
+    await act(async () => root.render(<App />));
+    expect(container.querySelector('.profile-trigger img')?.getAttribute('src')).toBe(avatarUrl);
+
+    await openProfile();
+    await click('Remove photo');
+    await click('Save profile');
+    await reloadApp();
+    expect(container.querySelector('.profile-trigger img')).toBeNull();
+    expect(JSON.parse(localStorage.getItem(accountProfileKey)!).picture).toBeNull();
+
+    await openProfile();
+    await click('Use account photo');
+    await click('Save profile');
+    expect(container.querySelector('.profile-trigger img')?.getAttribute('src')).toBe(avatarUrl);
+    expect(session.user.user_metadata.avatar_url).toBe(avatarUrl);
+  });
+});
+
+async function selectLanguage(language: string) {
+  const select = container.querySelector<HTMLSelectElement>('.language-picker select')!;
+  await act(async () => {
+    select.value = language;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.dynamicImportSettled();
+  });
+  await vi.waitFor(() => expect(document.documentElement.lang).toBe(language));
+}
+
+it('switches languages in place and keeps account preferences isolated from guest preferences', async () => {
+  const accountKey = `u_alice_${SETTINGS_STORAGE_KEY}`;
+  localStorage.setItem(accountKey, JSON.stringify({ liquidGlass: true, reducedMotion: true }));
+  localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ language: 'es' }));
+  await act(async () => root.render(<App />));
+
+  expect(document.documentElement.lang).toBe('en');
+  await click('Settings');
+  const sectionHeading = [...container.querySelectorAll('h2')]
+    .find((heading) => heading.textContent === 'Language & Region');
+  expect(sectionHeading).toBeDefined();
+  await selectLanguage('ar');
+  expect(document.documentElement.dir).toBe('rtl');
+  expect(sectionHeading?.textContent).not.toBe('Language & Region');
+  expect(container.querySelector('.app-shell')?.hasAttribute('data-liquid-glass')).toBe(true);
+  expect(document.documentElement.dataset.reducedMotion).toBe('true');
+  expect(JSON.parse(localStorage.getItem(accountKey)!).language).toBe('ar');
+  expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY)!).language).toBe('es');
+
+  await reloadApp();
+  expect(document.documentElement.lang).toBe('ar');
+  expect(document.documentElement.dir).toBe('rtl');
+  await act(async () => auth.callback?.('SIGNED_IN', makeSession('bob')));
+  expect(document.documentElement.lang).toBe('en');
+  expect(document.documentElement.dir).toBe('ltr');
+});
+
+it('restores the guest language after reload and mirrors the layout for Urdu', async () => {
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  await act(async () => root.render(<App />));
+  const select = container.querySelector<HTMLSelectElement>('.language-picker select')!;
+  expect([...select.options].find((option) => option.value === 'ur')?.text).toBe('اردو');
+  await selectLanguage('ur');
+  expect(document.documentElement.dir).toBe('rtl');
+  expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY)!).language).toBe('ur');
+  await reloadApp();
+  expect(document.documentElement.lang).toBe('ur');
+  expect(document.documentElement.dir).toBe('rtl');
+});
+
+it('keeps Liquid Glass opt-in and restores the Appearance switch after reload', async () => {
+  const settingsKey = `u_alice_${SETTINGS_STORAGE_KEY}`;
+  localStorage.setItem(settingsKey, JSON.stringify({ version: 1, theme: 'light' }));
+  await act(async () => root.render(<App />));
+  await click('Settings');
+
+  const glassSwitch = () => container.querySelector<HTMLButtonElement>('#liquid-glass')!;
+  const glassEnabled = () => container.querySelector('.app-shell')!.hasAttribute('data-liquid-glass');
+  expect(glassSwitch().getAttribute('aria-checked')).toBe('false');
+  expect(glassEnabled()).toBe(false);
+
+  await act(async () => glassSwitch().click());
+  expect(glassEnabled()).toBe(true);
+  expect(JSON.parse(localStorage.getItem(settingsKey)!)).toMatchObject({ theme: 'light', liquidGlass: true });
+  await reloadApp();
+  expect(glassEnabled()).toBe(true);
+  await click('Settings');
+  expect(glassSwitch().getAttribute('aria-checked')).toBe('true');
+
+  await click('Dark');
+  expect(glassEnabled()).toBe(true);
+  await act(async () => glassSwitch().click());
+  expect(glassEnabled()).toBe(false);
+  await reloadApp();
+  expect(glassEnabled()).toBe(false);
+  expect(document.documentElement.dataset.theme).toBe('dark');
+});
+
 it('conceals the current answer and updates saved XP and level immediately after a recall session', async () => {
   const exam = createNewExam({ title: 'Algebra final', subject: 'x > 0', examDate: '2027-01-05', priority: 'normal' });
   const topic = createNewTopic('x > 0');
@@ -213,12 +437,18 @@ it('conceals the current answer and updates saved XP and level immediately after
   expect(container.textContent).toContain('Study, hide, retry');
   expect(container.textContent).toContain('Rule-based retry');
   expect(container.textContent).not.toContain('AI-generated question');
+  const coachCopy = new Event('copy', { bubbles: true, cancelable: true });
+  await act(async () => container.querySelector('.recall-memorization-content')!.dispatchEvent(coachCopy));
+  expect(coachCopy.defaultPrevented).toBe(true);
   await click('Hide answer and try');
   const practice = container.querySelector('[aria-label="Coach practice"]')!;
   expect(container.querySelector('.game-summary-view')?.textContent).not.toContain('x > 0');
   expect(container.querySelector('.game-summary-breakdown-card')).toBeNull();
   const practiceInput = practice.querySelector('input')!;
   expect(document.activeElement).toBe(practiceInput);
+  const coachPaste = new Event('paste', { bubbles: true, cancelable: true });
+  await act(async () => practiceInput.dispatchEvent(coachPaste));
+  expect(coachPaste.defaultPrevented).toBe(true);
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(practiceInput, 'x > 0');
     practiceInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -325,10 +555,14 @@ it('conceals the answer during voice recall and grades the recognized transcript
     .find((option) => option.textContent.includes('Voice Recall'))!;
   await act(async () => voiceOption.click());
   await click('Launch Voice Recall Session');
+  const voiceCopy = new Event('copy', { bubbles: true, cancelable: true });
+  await act(async () => container.querySelector('.recall-memorization-content')!.dispatchEvent(voiceCopy));
+  expect(voiceCopy.defaultPrevented).toBe(true);
   await click('Ready to Speak Now');
   const stage = container.querySelector('.game-stage-container');
   expect(stage?.textContent).not.toContain('x > 0');
   expect(stage?.textContent).toContain('x < 0');
+  expect(stage?.querySelector('.recall-memorization-content')).toBeNull();
   await click('Verify Spoken Answer');
   expect(stage?.textContent).toContain('x > 0');
   await click('View Session Results');

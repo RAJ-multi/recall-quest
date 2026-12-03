@@ -4,26 +4,30 @@ import type { GameSessionSummary } from '../types/game.ts';
 import type { SrsQueueSummary } from '../types/srs.ts';
 import type { UserAuthProfile } from '../types/auth.ts';
 import type { StudentProfile } from '../types/onboarding.ts';
+import type { AchievementId } from '../types/profile.ts';
 import { loadSessionHistory } from './analyticsStorage.ts';
 import { computeOverallAnalytics } from './analyticsCalculator.ts';
 import { getTodayLocalDateString } from '../utils/dateUtils.ts';
+import type { TFunction } from 'i18next';
+import type { Language } from '../i18n/languages.ts';
+import { translateMessage } from '../i18n/translateMessage.ts';
+import { parseLocalDate } from '../utils/dateUtils.ts';
 
 function getSessionXp(session: GameSessionSummary): number {
   if (Number.isFinite(session.totalXp)) return session.totalXp;
   return session.attempts.reduce((sum, { evaluation }) => sum + (evaluation.xpAwarded || 0), 0);
 }
 
-function formatRelativeTime(isoDate: string): string {
+function formatRelativeTime(isoDate: string, language: Language): string {
   const diffMs = Date.now() - new Date(isoDate).getTime();
-  if (Number.isNaN(diffMs) || diffMs < 0) return 'Just now';
+  const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto', style: 'short' });
+  if (Number.isNaN(diffMs) || diffMs < 0) return format.format(0, 'second');
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return format.format(0, 'second');
+  if (mins < 60) return format.format(-mins, 'minute');
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  if (days === 1) return 'Yesterday';
-  return `${days} days ago`;
+  if (hrs < 24) return format.format(-hrs, 'hour');
+  return format.format(-Math.floor(hrs / 24), 'day');
 }
 
 function getLevelTitle(level: number, isGuest?: boolean): string {
@@ -42,8 +46,10 @@ export function buildLiveDashboardData(
   exams: ExamItem[],
   srsSummary: SrsQueueSummary,
   authUser: UserAuthProfile | null,
-  studentProfile: StudentProfile | null
-): DashboardData {
+  studentProfile: StudentProfile | null,
+  t: TFunction,
+  language: Language,
+): DashboardData & { totalXp: number; earnedAchievements: AchievementId[] } {
   const { sessions } = loadSessionHistory();
   const analytics = computeOverallAnalytics(sessions, exams);
 
@@ -52,6 +58,10 @@ export function buildLiveDashboardData(
   const level = Math.floor(totalXp / xpPerLevel) + 1;
   const currentXp = totalXp % xpPerLevel;
   const nextLevelXp = xpPerLevel;
+  const earnedAchievements: AchievementId[] = [];
+  if (sessions.length > 0) earnedAchievements.push('firstRecall');
+  if (analytics.bestStreakDays >= 7) earnedAchievements.push('weekStreak');
+  if (level >= 5) earnedAchievements.push('levelFive');
 
   const oneWeekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const weeklyXp = sessions
@@ -64,8 +74,8 @@ export function buildLiveDashboardData(
 
   const displayName =
     studentProfile?.displayName?.trim() ||
-    authUser?.fullName?.trim() ||
-    'Scholar';
+    (!authUser?.isGuest && authUser?.fullName?.trim()) ||
+    translateMessage(t, authUser?.isGuest ? 'Guest Scholar' : 'Scholar');
 
   const handle = authUser?.email
     ? `@${authUser.email.split('@')[0]}`
@@ -79,7 +89,7 @@ export function buildLiveDashboardData(
     title: w.topicTitle,
     masteryPercentage: Math.round(w.accuracyPercentage),
     urgency: w.urgency,
-    lastReviewed: formatRelativeTime(w.lastReviewedAt),
+    lastReviewed: formatRelativeTime(w.lastReviewedAt, language),
     missedCardCount: w.missedAttemptCount,
   }));
 
@@ -89,10 +99,13 @@ export function buildLiveDashboardData(
     .map((s) => ({
       id: s.sessionId,
       type: s.mode === 'voice' ? 'recall_session' : 'game',
-      title: `${s.mode === 'voice' ? 'Voice Recall' : 'Code/Type Sprint'} • ${s.examTitle}`,
-      details: `${s.totalCards} cards reviewed • ${Math.round(s.accuracyPercentage)}% retrieval score`,
+      title: t(s.mode === 'voice' ? 'dashboard.voiceSession' : 'dashboard.codeSession', { exam: s.examTitle }),
+      details: t('dashboard.reviewedCards', {
+        count: s.totalCards,
+        accuracy: Math.round(s.accuracyPercentage),
+      }),
       xpEarned: getSessionXp(s),
-      timeAgo: formatRelativeTime(s.endedAt),
+      timeAgo: formatRelativeTime(s.endedAt, language),
       accuracy: Math.round(s.accuracyPercentage),
     }));
 
@@ -103,26 +116,28 @@ export function buildLiveDashboardData(
       : 0;
 
   return {
+    totalXp,
+    earnedAchievements,
     user: {
       name: displayName,
       handle,
       avatarUrl: authUser?.avatarUrl,
       level,
-      title: getLevelTitle(level, authUser?.isGuest),
+      title: translateMessage(t, getLevelTitle(level, authUser?.isGuest)),
       currentXp,
       nextLevelXp,
       weeklyXp,
       globalRank: authUser?.isGuest
-        ? 'Offline Guest'
+        ? translateMessage(t, 'Offline Guest')
         : sessions.length > 0
-        ? `Lvl ${level}`
-        : 'New Scholar',
+        ? t('dashboard.level', { level })
+        : translateMessage(t, 'New Scholar'),
     },
     streak: {
       currentDays: analytics.currentStreakDays,
       bestDays: analytics.bestStreakDays,
       daysActiveThisWeek: analytics.daysActiveThisWeek.map((d) => ({
-        day: d.dayName,
+        day: parseLocalDate(d.dateStr)?.toLocaleDateString(language, { weekday: 'short' }) ?? d.dayName,
         active: d.isActive,
         isToday: d.isToday,
       })),
@@ -142,7 +157,7 @@ export function buildLiveDashboardData(
       totalStudyHours,
       retentionRate: Math.round(analytics.overallAccuracyPercentage),
       retentionDelta:
-        sessions.length > 0 ? analytics.accuracyDelta : 'No sessions yet',
+        translateMessage(t, sessions.length > 0 ? analytics.accuracyDelta : 'No sessions yet'),
       cardsReviewedToday,
     },
     weakTopics,

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import type { RecentActivityItem } from '../../types/dashboard.ts';
 import { Card } from '../common/Card.tsx';
 import {
@@ -14,6 +15,7 @@ interface RecentActivityCardProps {
 }
 
 export function RecentActivityCard({ activities }: RecentActivityCardProps) {
+  const { t } = useI18n();
   const getActivityIcon = (type: RecentActivityItem['type']) => {
     switch (type) {
       case 'recall_session':
@@ -42,8 +44,8 @@ export function RecentActivityCard({ activities }: RecentActivityCardProps) {
 
   return (
     <Card
-      title="Recent Memory Activity"
-      subtitle="Your latest study milestones, arena games and XP earnings"
+      title={t('recentActivityCard.recentMemoryActivity')}
+      subtitle={t('recentActivityCard.yourLatestStudyMilestonesArenaGames')}
       icon={<ClockIcon size={20} />}
       className="recent-activity-card"
     >
@@ -52,10 +54,8 @@ export function RecentActivityCard({ activities }: RecentActivityCardProps) {
           <div className="dashboard-empty-state__icon">
             <ClockIcon size={24} />
           </div>
-          <p className="dashboard-empty-state__title">No study activity recorded yet</p>
-          <p className="dashboard-empty-state__desc">
-            Add an examination and complete a recall session to start building your learning timeline and XP history.
-          </p>
+          <p className="dashboard-empty-state__title">{t('recentActivityCard.noStudyActivityRecordedYet')}</p>
+          <p className="dashboard-empty-state__desc">{t('recentActivityCard.addAnExaminationAndCompleteA')}</p>
         </div>
       ) : (
         <div className="activity-timeline">
@@ -75,13 +75,9 @@ export function RecentActivityCard({ activities }: RecentActivityCardProps) {
 
                 <div className="activity-item__meta-row">
                   <span className="activity-item__xp-badge">
-                    <ZapIcon size={12} />
-                    +{item.xpEarned} XP
-                  </span>
+                    <ZapIcon size={12} />{t('recentActivityCard.xpearnedXp', { xpEarned: item.xpEarned })}</span>
                   {item.accuracy !== undefined && (
-                    <span className="activity-item__acc-badge">
-                      {item.accuracy}% Accuracy
-                    </span>
+                    <span className="activity-item__acc-badge">{t('recentActivityCard.accuracyAccuracy', { accuracy: item.accuracy })}</span>
                   )}
                 </div>
               </div>

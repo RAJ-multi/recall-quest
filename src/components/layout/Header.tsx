@@ -1,16 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../i18n/useI18n.ts';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { UserProfile } from '../../types/dashboard.ts';
+import type { UserAuthProfile } from '../../types/auth.ts';
+import type { AchievementId, ProfileCustomization } from '../../types/profile.ts';
+import { getAccountAvatar } from '../../services/profileStorage.ts';
 import { MenuIcon, BellIcon, TrophyIcon, ZapIcon, LogOutIcon } from '../common/Icons.tsx';
+import { ProfileAvatar } from '../profile/ProfileAvatar.tsx';
+import '../profile/profileAvatar.css';
+
+const ProfileEditor = lazy(() => import('../profile/ProfileEditor.tsx'));
 
 interface HeaderProps {
   user: UserProfile;
   onOpenMobileNav: () => void;
   onSignOut?: () => void;
-  isGuest?: boolean;
-  avatarUrl?: string;
+  account: UserAuthProfile | null;
+  profile: ProfileCustomization;
+  totalXp: number;
+  achievements: AchievementId[];
+  reducedMotion: boolean;
+  onSaveProfile: (profile: ProfileCustomization) => boolean;
 }
 
-export function Header({ user, onOpenMobileNav, onSignOut, isGuest, avatarUrl }: HeaderProps) {
+export function Header({
+  user, onOpenMobileNav, onSignOut, account, profile, totalXp, achievements, reducedMotion, onSaveProfile,
+}: HeaderProps) {
+  const { t, language } = useI18n();
+  const isGuest = account?.isGuest;
+  const accountPicture = getAccountAvatar(account?.avatarUrl);
+  const avatar = profile.picture === undefined ? accountPicture : profile.picture ?? undefined;
+  const profileId = useId();
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const xpPercent = Math.round((user.currentXp / user.nextLevelXp) * 100);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsRef = useRef<HTMLDivElement>(null);
@@ -51,37 +72,32 @@ export function Header({ user, onOpenMobileNav, onSignOut, isGuest, avatarUrl }:
           type="button"
           className="dashboard-header__menu-btn"
           onClick={onOpenMobileNav}
-          aria-label="Open navigation menu"
+          aria-label={t('header.openNavigationMenu')}
         >
           <MenuIcon size={24} />
         </button>
 
         <div className="dashboard-header__greeting">
           <div className="dashboard-header__greeting-row">
-            <h1 className="dashboard-header__title">
-              Welcome back, <span className="text-gradient">{user.name}</span>
+            <h1 className="dashboard-header__title">{t('header.welcomeBack') + " "}<bdi className="text-gradient">{user.name}</bdi>
             </h1>
           </div>
-          <p className="dashboard-header__subtitle">
-            Spaced recall primed for peak retention • Next review milestone in 2 hours
-          </p>
+          <p className="dashboard-header__subtitle">{t('header.spacedRecallPrimedForPeakRetention')}</p>
         </div>
       </div>
 
       <div className="dashboard-header__right">
         {/* Level & XP Progression Widget */}
-        <div className="level-indicator" title={`Level ${user.level} (${user.currentXp} / ${user.nextLevelXp} XP)`}>
+        <div className="level-indicator" title={t('header.levelLevelCurrentxpNextlevelxpXp', { level: user.level, currentXp: user.currentXp, nextLevelXp: user.nextLevelXp })}>
           <div className="level-indicator__badge">
             <TrophyIcon size={16} />
-            <span className="level-indicator__level-num">LVL {user.level}</span>
+            <span className="level-indicator__level-num">{t('header.lvlLevel', { level: user.level })}</span>
           </div>
           <div className="level-indicator__info">
             <div className="level-indicator__meta">
               <span className="level-indicator__role">{user.title}</span>
               <span className="level-indicator__xp">
-                <ZapIcon size={12} />
-                {user.currentXp.toLocaleString()} / {user.nextLevelXp.toLocaleString()} XP
-              </span>
+                <ZapIcon size={12} />{t('header.valueValue1Xp', { value: user.currentXp.toLocaleString(language), value1: user.nextLevelXp.toLocaleString(language) })}</span>
             </div>
             <div className="level-indicator__bar">
               <div
@@ -91,7 +107,7 @@ export function Header({ user, onOpenMobileNav, onSignOut, isGuest, avatarUrl }:
                 aria-valuenow={user.currentXp}
                 aria-valuemin={0}
                 aria-valuemax={user.nextLevelXp}
-                aria-label={`Level progression: ${xpPercent}%`}
+                aria-label={t('header.levelProgressionXppercent', { xpPercent })}
               />
             </div>
           </div>
@@ -103,7 +119,7 @@ export function Header({ user, onOpenMobileNav, onSignOut, isGuest, avatarUrl }:
             type="button"
             className="dashboard-header__action-btn"
             ref={notificationsButtonRef}
-            aria-label="Notifications"
+            aria-label={t('header.notifications')}
             aria-haspopup="dialog"
             aria-expanded={isNotificationsOpen}
             aria-controls="dashboard-notifications-panel"
@@ -125,42 +141,61 @@ export function Header({ user, onOpenMobileNav, onSignOut, isGuest, avatarUrl }:
               <div className="dashboard-notifications__empty-icon" aria-hidden="true">
                 <BellIcon size={22} />
               </div>
-              <h2 id="dashboard-notifications-title">You&apos;re all caught up!</h2>
-              <p id="dashboard-notifications-description">No new notifications right now.</p>
+              <h2 id="dashboard-notifications-title">{t('header.youReAllCaughtUp')}</h2>
+              <p id="dashboard-notifications-description">{t('header.noNewNotificationsRightNow')}</p>
             </section>
           )}
         </div>
 
         {/* Profile Badge & Logout */}
         <div className="user-profile-badge">
-          <div className="user-profile-badge__avatar" aria-hidden="true">
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt=""
-                className="user-profile-badge__avatar-img"
-                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-              />
-            ) : (
-              <span>{user.name.split(' ').map((n) => n[0]).join('')}</span>
-            )}
-            <span className="user-profile-badge__status-dot" />
-          </div>
-          <div className="user-profile-badge__details">
-            <span className="user-profile-badge__name">{user.name}</span>
-            <span className="user-profile-badge__rank">{isGuest ? 'Guest Mode' : user.globalRank}</span>
-          </div>
+          <button
+            ref={profileTriggerRef}
+            className="profile-trigger"
+            type="button"
+            aria-label={t('profile.open')}
+            aria-haspopup="dialog"
+            aria-expanded={isProfileOpen}
+            aria-controls={isProfileOpen ? profileId : undefined}
+            onClick={() => {
+              setIsNotificationsOpen(false);
+              setIsProfileOpen(true);
+            }}
+          >
+            <ProfileAvatar name={user.name} picture={avatar} color={profile.color} showStatus />
+            <span className="user-profile-badge__details">
+              <bdi className="user-profile-badge__name">{user.name}</bdi>
+              <span className="user-profile-badge__rank">{isGuest ? t('header.guestMode') : user.globalRank}</span>
+            </span>
+          </button>
 
           {onSignOut && (
             <button
               type="button"
               className="user-profile-logout-btn"
               onClick={onSignOut}
-              title={isGuest ? 'Exit Guest Mode' : 'Sign Out'}
-              aria-label={isGuest ? 'Exit Guest Mode' : 'Sign Out'}
+              title={isGuest ? t('header.exitGuestMode') : t('header.signOut')}
+              aria-label={isGuest ? t('header.exitGuestMode') : t('header.signOut')}
             >
               <LogOutIcon size={16} />
             </button>
+          )}
+          {isProfileOpen && (
+            <Suspense fallback={null}>
+              <ProfileEditor
+                id={profileId}
+                triggerRef={profileTriggerRef}
+                user={user}
+                account={account}
+                accountPicture={accountPicture}
+                profile={profile}
+                totalXp={totalXp}
+                achievements={achievements}
+                reducedMotion={reducedMotion}
+                onSave={onSaveProfile}
+                onClose={() => setIsProfileOpen(false)}
+              />
+            </Suspense>
           )}
         </div>
       </div>

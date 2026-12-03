@@ -1,3 +1,5 @@
+import { translateMessage } from '../../i18n/translateMessage.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/useAuth.ts';
 import { MailIcon, AlertTriangleIcon, CheckCircleIcon } from '../common/Icons.tsx';
@@ -5,6 +7,7 @@ import { MailIcon, AlertTriangleIcon, CheckCircleIcon } from '../common/Icons.ts
 const RESEND_COOLDOWN_SECONDS = 60;
 
 export function EmailVerificationNotice() {
+  const { t } = useI18n();
   const {
     notice,
     error,
@@ -48,26 +51,26 @@ export function EmailVerificationNotice() {
         <div className="auth-verify-icon">
           <MailIcon size={44} />
         </div>
-        <h1 className="auth-brand-title">Confirm Your Email</h1>
-        {error && <p role="alert">{error}</p>}
+        <h1 className="auth-brand-title">{t('emailVerificationNotice.confirmYourEmail')}</h1>
+        {error && <p role="alert">{translateMessage(t, error)}</p>}
         <p className="auth-verify-text">
           {notice ||
             (targetEmail
-              ? `We sent a verification link to ${targetEmail}. Please click the link to confirm your account and begin your quest.`
-              : 'We sent a verification link to your email address. Please click the link to confirm your account and begin your quest.')}
+              ? t('emailVerificationNotice.weSentAVerificationLinkTo', { targetEmail })
+              : t('emailVerificationNotice.weSentAVerificationLinkToce26a'))}
         </p>
 
         {resendError && (
           <div className="auth-alert auth-alert--error" role="alert">
             <AlertTriangleIcon size={16} />
-            <span>{resendError}</span>
+            <span>{translateMessage(t, resendError)}</span>
           </div>
         )}
 
         {resendState === 'sent' && !resendError && (
           <div className="auth-alert auth-alert--success" role="status">
             <CheckCircleIcon size={16} />
-            <span>Verification email resent! Check your inbox.</span>
+            <span>{t('emailVerificationNotice.verificationEmailResentCheckYourInbox')}</span>
           </div>
         )}
 
@@ -79,25 +82,21 @@ export function EmailVerificationNotice() {
             disabled={!targetEmail || resendState === 'sending' || cooldownSeconds > 0}
           >
             {resendState === 'sending'
-              ? 'Sending...'
+              ? t('emailVerificationNotice.sending')
               : cooldownSeconds > 0
-              ? `Resend in ${cooldownSeconds}s`
-              : 'Resend Verification Email'}
+              ? t('emailVerificationNotice.resendInCooldownsecondsS', { cooldownSeconds })
+              : t('emailVerificationNotice.resendVerificationEmail')}
           </button>
           <button
             type="button"
             className="btn btn--ghost"
             onClick={continueAsGuest}
-          >
-            Explore as Guest in the Meantime
-          </button>
+          >{t('emailVerificationNotice.exploreAsGuestInTheMeantime')}</button>
           <button
             type="button"
             className="auth-link-btn"
             onClick={signOut}
-          >
-            ← Return to Sign In
-          </button>
+          >{t('emailVerificationNotice.returnToSignIn')}</button>
         </div>
       </div>
     </div>

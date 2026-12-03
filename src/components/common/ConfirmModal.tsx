@@ -1,3 +1,5 @@
+import { translateMessage } from '../../i18n/translateMessage.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useRef, useState } from 'react';
 import { useFocusTrap } from '../../utils/useFocusTrap.ts';
 import { CloseIcon, AlertTriangleIcon } from './Icons.tsx';
@@ -23,6 +25,7 @@ export function ConfirmModal({
   cancelLabel = 'Cancel',
   variant = 'danger',
 }: ConfirmModalProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const [confirmError, setConfirmError] = useState('');
@@ -64,7 +67,7 @@ export function ConfirmModal({
             type="button"
             className="modal-close-btn"
             onClick={handleClose}
-            aria-label="Close confirmation dialog"
+            aria-label={t('confirmModal.closeConfirmationDialog')}
           >
             <CloseIcon size={18} />
           </button>
@@ -73,7 +76,7 @@ export function ConfirmModal({
         <p id="confirm-modal-desc" className="modal-body-text">
           {description}
         </p>
-        {confirmError && <p className="form-error-msg" role="alert">{confirmError}</p>}
+        {confirmError && <p className="form-error-msg" role="alert">{translateMessage(t, confirmError)}</p>}
 
         <div className="modal-actions">
           <button
@@ -82,7 +85,7 @@ export function ConfirmModal({
             className="btn btn--outline"
             onClick={handleClose}
           >
-            {cancelLabel}
+            {translateMessage(t, cancelLabel)}
           </button>
           <button
             type="button"
@@ -92,7 +95,7 @@ export function ConfirmModal({
               else setConfirmError('Unable to complete this change. Resolve the storage issue and try again.');
             }}
           >
-            {confirmLabel}
+            {translateMessage(t, confirmLabel)}
           </button>
         </div>
       </div>

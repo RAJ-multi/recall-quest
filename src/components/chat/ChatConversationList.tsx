@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import type { ChatConversation } from '../../types/chat.ts';
 import {
   PlusIcon,
@@ -20,8 +21,9 @@ export function ChatConversationList({
   onNewConversation,
   onDeleteConversation,
 }: ChatConversationListProps) {
+  const { t } = useI18n();
   return (
-    <aside className="chat-sidebar" aria-label="Conversation History">
+    <aside className="chat-sidebar" aria-label={t('chatConversationList.conversationHistory')}>
       <div className="chat-sidebar__top">
         <button
           type="button"
@@ -29,7 +31,7 @@ export function ChatConversationList({
           onClick={onNewConversation}
         >
           <PlusIcon size={16} />
-          <span>New Chat</span>
+          <span>{t('chatConversationList.newChat')}</span>
         </button>
       </div>
 
@@ -37,7 +39,7 @@ export function ChatConversationList({
         {conversations.length === 0 ? (
           <div className="chat-sidebar__empty">
             <MessageSquareIcon size={24} className="text-muted" />
-            <p>No previous conversations.</p>
+            <p>{t('chatConversationList.noPreviousConversations')}</p>
           </div>
         ) : (
           conversations.map((conv) => {
@@ -56,7 +58,7 @@ export function ChatConversationList({
                       {conv.title}
                     </span>
                     <span className="chat-sidebar-item__preview">
-                      {conv.lastMessagePreview || 'Empty session'}
+                      {conv.lastMessagePreview || t('chatConversationList.emptySession')}
                     </span>
                   </div>
                 </div>
@@ -65,8 +67,8 @@ export function ChatConversationList({
                   type="button"
                   className="chat-sidebar-item__delete-btn"
                   onClick={(e) => onDeleteConversation(conv.id, e)}
-                  aria-label={`Delete conversation ${conv.title}`}
-                  title="Delete chat"
+                  aria-label={t('chatConversationList.deleteConversationTitle', { title: conv.title })}
+                  title={t('chatConversationList.deleteChat')}
                 >
                   <TrashIcon size={14} />
                 </button>

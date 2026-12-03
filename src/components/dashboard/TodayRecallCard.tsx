@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState } from 'react';
 import type { RecallQueueInfo } from '../../types/dashboard.ts';
 import type { SrsQueueSummary, SrsDeckOptions } from '../../types/srs.ts';
@@ -12,6 +13,7 @@ interface TodayRecallCardProps {
 }
 
 export function TodayRecallCard({ queue, srsSummary, onStartRecall }: TodayRecallCardProps) {
+  const { t } = useI18n();
   const [sessionTriggered, setSessionTriggered] = useState(false);
 
   // If live Spaced Repetition summary is available, derive genuine live metrics
@@ -37,8 +39,8 @@ export function TodayRecallCard({ queue, srsSummary, onStartRecall }: TodayRecal
 
   return (
     <Card
-      title="Today's Spaced Recall"
-      subtitle="Priority concepts scheduled for optimal synaptic consolidation"
+      title={t('todayRecallCard.todaySSpacedRecall')}
+      subtitle={t('todayRecallCard.priorityConceptsScheduledForOptimalSynaptic')}
       icon={<BrainIcon size={22} />}
       headerAction={
         srsSummary ? (
@@ -47,15 +49,13 @@ export function TodayRecallCard({ queue, srsSummary, onStartRecall }: TodayRecal
             icon={<SparklesIcon size={12} />}
           >
             {srsSummary.overdueCount > 0
-              ? `${srsSummary.overdueCount} Overdue`
+              ? t('todayRecallCard.overduecountOverdue', { overdueCount: srsSummary.overdueCount })
               : totalDueCount > 0
-              ? `${totalDueCount} Due Today`
-              : 'Queue Clear'}
+              ? t('todayRecallCard.totalduecountDueToday', { totalDueCount })
+              : t('todayRecallCard.queueClear')}
           </Badge>
         ) : (
-          <Badge variant="violet" icon={<SparklesIcon size={12} />}>
-            Memory Queue Primed
-          </Badge>
+          <Badge variant="violet" icon={<SparklesIcon size={12} />}>{t('todayRecallCard.memoryQueuePrimed')}</Badge>
         )
       }
       variant="highlight"
@@ -79,21 +79,21 @@ export function TodayRecallCard({ queue, srsSummary, onStartRecall }: TodayRecal
             <div className="today-recall-card__count-labels">
               <span className="today-recall-card__count-title">
                 {!hasTrackedConcepts
-                  ? 'No Concepts Scheduled Yet'
+                  ? t('todayRecallCard.noConceptsScheduledYet')
                   : totalDueCount === 0
-                  ? 'Zero Overdue Concepts'
-                  : 'Concepts Due For Recall'}
+                  ? t('todayRecallCard.zeroOverdueConcepts')
+                  : t('todayRecallCard.conceptsDueForRecall')}
               </span>
               <span className="today-recall-card__count-desc">
                 {srsSummary
                   ? !hasTrackedConcepts
-                    ? 'Add an exam syllabus and complete your first recall sprint to activate spaced repetition.'
+                    ? t('todayRecallCard.addAnExamSyllabusAndComplete')
                     : srsSummary.overdueCount > 0
-                    ? `Includes ${srsSummary.overdueCount} overdue and ${srsSummary.dueTodayCount} due today`
+                    ? t('todayRecallCard.includesOverduecountOverdueAndDuetodaycountDue', { overdueCount: srsSummary.overdueCount, dueTodayCount: srsSummary.dueTodayCount })
                     : totalDueCount > 0
-                    ? `Scheduled for today across ${srsSummary.examBreakdown.length} course decks`
-                    : `All caught up! ${srsSummary.upcomingCount} concepts scheduled in the next 7 days.`
-                  : `Across ${queue?.decks.length ?? 0} active syllabus decks`}
+                    ? t('todayRecallCard.scheduledForTodayAcrossLengthCourse', { length: srsSummary.examBreakdown.length })
+                    : t('todayRecallCard.allCaughtUpUpcomingcountConceptsScheduled', { upcomingCount: srsSummary.upcomingCount })
+                  : t('todayRecallCard.acrossValueActiveSyllabusDecks', { value: queue?.decks.length ?? 0 })}
               </span>
             </div>
           </div>
@@ -101,11 +101,11 @@ export function TodayRecallCard({ queue, srsSummary, onStartRecall }: TodayRecal
           <div className="today-recall-card__meta-bar">
             <div className="today-recall-card__meta-item">
               <ClockIcon size={16} />
-              <span>Est. time: <strong>{estimatedMins} mins</strong></span>
+              <span>{t('todayRecallCard.estTime') + " "}<strong>{t('todayRecallCard.estimatedminsMins', { estimatedMins })}</strong></span>
             </div>
             <div className="today-recall-card__meta-item">
               <TargetIcon size={16} />
-              <span>Target: <strong>85%+ accuracy</strong></span>
+              <span>{t('todayRecallCard.target') + " "}<strong>{t('todayRecallCard.85Accuracy')}</strong></span>
             </div>
           </div>
 
@@ -114,17 +114,17 @@ export function TodayRecallCard({ queue, srsSummary, onStartRecall }: TodayRecal
               type="button"
               className="btn btn--primary btn--lg today-recall-card__start-btn"
               onClick={handleStartSession}
-              aria-label="Start today's spaced recall session"
+              aria-label={t('todayRecallCard.startTodaySSpacedRecallSession')}
             >
               <PlayIcon size={20} />
-              <span>{hasDueCards ? `Review All Due (${totalDueCount})` : 'Practice in Arena'}</span>
+              <span>{hasDueCards ? t('todayRecallCard.reviewAllDueTotalduecount', { totalDueCount }) : t('todayRecallCard.practiceInArena')}</span>
               <span className="kbd-shortcut-hint">Space</span>
             </button>
 
             {sessionTriggered && (
               <div className="today-recall-card__feedback" role="status" aria-live="polite">
                 <CheckCircleIcon size={16} />
-                <span>Spaced review engine loaded!</span>
+                <span>{t('todayRecallCard.spacedReviewEngineLoaded')}</span>
               </div>
             )}
           </div>
@@ -133,8 +133,8 @@ export function TodayRecallCard({ queue, srsSummary, onStartRecall }: TodayRecal
         {/* Right Column: Queued syllabus decks */}
         <div className="today-recall-card__decks-panel">
           <div className="today-recall-card__decks-header">
-            <span className="text-muted-label">Active Queued Decks</span>
-            <span className="text-muted-label">Due Status</span>
+            <span className="text-muted-label">{t('todayRecallCard.activeQueuedDecks')}</span>
+            <span className="text-muted-label">{t('todayRecallCard.dueStatus')}</span>
           </div>
 
           {srsSummary && srsSummary.examBreakdown.length > 0 ? (
@@ -165,7 +165,7 @@ export function TodayRecallCard({ queue, srsSummary, onStartRecall }: TodayRecal
                         examTotalDue > 0 ? 'text-amber' : 'text-emerald'
                       }`}
                     >
-                      {examTotalDue > 0 ? `${examTotalDue} due` : 'Clear'}
+                      {examTotalDue > 0 ? t('todayRecallCard.examtotaldueDue', { examTotalDue }) : t('todayRecallCard.clear')}
                     </span>
                   </li>
                 );
@@ -183,22 +183,18 @@ export function TodayRecallCard({ queue, srsSummary, onStartRecall }: TodayRecal
                     />
                     <span className="today-recall-card__deck-name">{deck.name}</span>
                   </div>
-                  <span className="today-recall-card__deck-badge">
-                    {deck.dueCount} due
-                  </span>
+                  <span className="today-recall-card__deck-badge">{t('todayRecallCard.duecountDue', { dueCount: deck.dueCount })}</span>
                 </li>
               ))}
             </ul>
           ) : (
             <div className="today-recall-card__deck-empty">
-              <span className="text-muted-tiny">No course decks due right now.</span>
+              <span className="text-muted-tiny">{t('todayRecallCard.noCourseDecksDueRightNow')}</span>
             </div>
           )}
 
           <div className="today-recall-card__sprint-tip">
-            <span className="text-muted-tiny">
-              Tip: Reviewing items shortly before memory trace decay maximizes long-term neural consolidation (SM-2 Spaced Retrieval).
-            </span>
+            <span className="text-muted-tiny">{t('todayRecallCard.tipReviewingItemsShortlyBeforeMemory')}</span>
           </div>
         </div>
       </div>

@@ -6,6 +6,7 @@ import { CHATS_STORAGE_KEY, CHATS_CORRUPTED_BACKUP_KEY_PREFIX, clearAllChats } f
 import { ONBOARDING_STORAGE_KEY, ONBOARDING_CORRUPTED_BACKUP_KEY_PREFIX } from './onboardingStorage.ts';
 import { storageNamespace } from './storageNamespace.ts';
 import { getTodayLocalDateString } from '../utils/dateUtils.ts';
+import { getEffectiveProfileKey } from './profileStorage.ts';
 
 // Retain reset support for account-owned backups created before imports were suspended.
 const MIGRATION_BACKUP_PREFIX = 'recall_quest_migration_backup_';
@@ -116,6 +117,7 @@ export function resetAllAppData(): boolean {
     localStorage.removeItem(storageNamespace.resolveKey(SETTINGS_STORAGE_KEY));
     if (!clearAllChats()) return false;
     localStorage.removeItem(storageNamespace.resolveKey(ONBOARDING_STORAGE_KEY));
+    localStorage.removeItem(getEffectiveProfileKey());
     const ownedPrefixes = [
       CORRUPTED_BACKUP_KEY_PREFIX,
       ANALYTICS_CORRUPTED_BACKUP_KEY_PREFIX,

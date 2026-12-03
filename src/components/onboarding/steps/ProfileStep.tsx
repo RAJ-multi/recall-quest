@@ -1,3 +1,5 @@
+import { translateMessage } from '../../../i18n/translateMessage.ts';
+import { useI18n } from '../../../i18n/useI18n.ts';
 import { useState } from 'react';
 import type { EducationLevel } from '../../../types/onboarding.ts';
 import { ArrowRightIcon } from '../../common/Icons.tsx';
@@ -31,6 +33,7 @@ export function ProfileStep({
   onBack,
   onSkip,
 }: ProfileStepProps) {
+  const { t } = useI18n();
   const [displayName, setDisplayName] = useState(initialDisplayName);
   const [educationLevel, setEducationLevel] = useState<EducationLevel>(initialEducationLevel);
   const [institution, setInstitution] = useState(initialInstitution);
@@ -46,20 +49,16 @@ export function ProfileStep({
 
   return (
     <form className="onboarding-step" onSubmit={handleSubmit}>
-      <h2 className="onboarding-step__title">Tell us about yourself</h2>
-      <p className="onboarding-step__subtitle">
-        This helps Recall Quest personalize your dashboard and study coach tone.
-      </p>
+      <h2 className="onboarding-step__title">{t('profileStep.tellUsAboutYourself')}</h2>
+      <p className="onboarding-step__subtitle">{t('profileStep.thisHelpsRecallQuestPersonalizeYour')}</p>
 
       <div className="onboarding-form-group">
-        <label htmlFor="onboarding-name" className="onboarding-label">
-          Preferred Name
-        </label>
+        <label htmlFor="onboarding-name" className="onboarding-label">{t('profileStep.preferredName')}</label>
         <input
           id="onboarding-name"
           type="text"
           className="onboarding-input"
-          placeholder="e.g., Alex"
+          placeholder={t('profileStep.eGAlex')}
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           maxLength={48}
@@ -67,7 +66,7 @@ export function ProfileStep({
       </div>
 
       <div className="onboarding-form-group">
-        <span className="onboarding-label">Education Level</span>
+        <span className="onboarding-label">{t('profileStep.educationLevel')}</span>
         <div className="onboarding-option-grid">
           {EDUCATION_OPTIONS.map((opt) => (
             <button
@@ -79,22 +78,21 @@ export function ProfileStep({
               onClick={() => setEducationLevel(opt.value)}
               aria-pressed={educationLevel === opt.value}
             >
-              <span className="onboarding-choice-card__title">{opt.label}</span>
-              <span className="onboarding-choice-card__desc">{opt.desc}</span>
+              <span className="onboarding-choice-card__title">{translateMessage(t, opt.label)}</span>
+              <span className="onboarding-choice-card__desc">{translateMessage(t, opt.desc)}</span>
             </button>
           ))}
         </div>
       </div>
 
       <div className="onboarding-form-group">
-        <label htmlFor="onboarding-institution" className="onboarding-label">
-          School, University, or Track <span className="onboarding-optional">(Optional)</span>
+        <label htmlFor="onboarding-institution" className="onboarding-label">{t('profileStep.schoolUniversityOrTrack') + " "}<span className="onboarding-optional">{t('profileStep.optional')}</span>
         </label>
         <input
           id="onboarding-institution"
           type="text"
           className="onboarding-input"
-          placeholder="e.g., University of Melbourne, AWS Solutions Architect"
+          placeholder={t('profileStep.eGUniversityOfMelbourneAws')}
           value={institution}
           onChange={(e) => setInstitution(e.target.value)}
           maxLength={80}
@@ -102,15 +100,11 @@ export function ProfileStep({
       </div>
 
       <div className="onboarding-step__actions">
-        <button type="button" className="btn btn--ghost" onClick={onBack}>
-          Back
-        </button>
+        <button type="button" className="btn btn--ghost" onClick={onBack}>{t('profileStep.back')}</button>
         <div className="onboarding-step__actions-right">
-          <button type="button" className="btn btn--ghost" onClick={onSkip}>
-            Skip
-          </button>
+          <button type="button" className="btn btn--ghost" onClick={onSkip}>{t('profileStep.skip')}</button>
           <button type="submit" className="btn btn--primary">
-            <span>Continue</span>
+            <span>{t('profileStep.continue')}</span>
             <ArrowRightIcon size={16} />
           </button>
         </div>

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import type { UserProfile, StreakInfo, DashboardMetricSummary } from '../../types/dashboard.ts';
 import { FlameIcon, ZapIcon, TrophyIcon, TargetIcon } from '../common/Icons.tsx';
 import { ProgressBar } from '../common/ProgressBar.tsx';
@@ -10,10 +11,11 @@ interface MetricCardsProps {
 }
 
 export function MetricCards({ user, streak, metrics }: MetricCardsProps) {
+  const { t, language } = useI18n();
   const xpPercent = Math.round((user.currentXp / user.nextLevelXp) * 100);
 
   return (
-    <section className="metric-grid" aria-label="Key Performance Indicators">
+    <section className="metric-grid" aria-label={t('metricCards.keyPerformanceIndicators')}>
       {/* 1. Current Streak Card */}
       <article className="metric-card metric-card--streak">
         <div className="metric-card__header">
@@ -23,18 +25,18 @@ export function MetricCards({ user, streak, metrics }: MetricCardsProps) {
         </div>
 
         <div className="metric-card__body">
-          <span className="metric-card__label">Current Streak</span>
+          <span className="metric-card__label">{t('metricCards.currentStreak')}</span>
           <div className="metric-card__value-group">
-            <span className="metric-card__value">{streak.currentDays}</span>
-            <span className="metric-card__unit">Days</span>
+            <span className="metric-card__value">{new Intl.NumberFormat(language).format(streak.currentDays)}</span>
+            <span className="metric-card__unit">{t('metricCards.days')}</span>
           </div>
 
-          <div className="streak-days-track" aria-label="Weekly streak days">
+          <div className="streak-days-track" aria-label={t('metricCards.weeklyStreakDays')}>
             {streak.daysActiveThisWeek.map((item) => (
               <div
                 key={item.day}
                 className={`streak-day-dot ${item.active ? 'streak-day-dot--active' : ''} ${item.isToday ? 'streak-day-dot--today' : ''}`}
-                title={`${item.day}: ${item.active ? 'Completed' : 'Pending'}${item.isToday ? ' (Today)' : ''}`}
+                title={t(item.active ? "metricCards.dayCompleted" : "metricCards.dayPending", { day: item.day }) + (item.isToday ? " " + t('metricCards.dayToday') : "")}
               >
                 <span className="streak-day-dot__letter">{item.day[0]}</span>
               </div>
@@ -42,7 +44,7 @@ export function MetricCards({ user, streak, metrics }: MetricCardsProps) {
           </div>
 
           <div className="metric-card__footer">
-            <span>Personal Best: <strong>{streak.bestDays} days</strong></span>
+            <span>{t('metricCards.personalBest') + " "}<strong>{t('metricCards.bestdaysDays', { bestDays: streak.bestDays })}</strong></span>
           </div>
         </div>
       </article>
@@ -53,16 +55,14 @@ export function MetricCards({ user, streak, metrics }: MetricCardsProps) {
           <div className="metric-card__icon metric-card__icon--zap">
             <ZapIcon size={22} />
           </div>
-          <Badge variant="violet" size="sm">
-            +{user.weeklyXp} XP This Week
-          </Badge>
+          <Badge variant="violet" size="sm">{t('metricCards.weeklyxpXpThisWeek', { weeklyXp: user.weeklyXp })}</Badge>
         </div>
 
         <div className="metric-card__body">
-          <span className="metric-card__label">Level {user.level} Progression</span>
+          <span className="metric-card__label">{t('metricCards.levelLevelProgression', { level: user.level })}</span>
           <div className="metric-card__value-group">
-            <span className="metric-card__value">{user.currentXp.toLocaleString()}</span>
-            <span className="metric-card__sub-value">/ {user.nextLevelXp.toLocaleString()} XP</span>
+            <span className="metric-card__value">{user.currentXp.toLocaleString(language)}</span>
+            <span className="metric-card__sub-value">/ {user.nextLevelXp.toLocaleString(language)} XP</span>
           </div>
 
           <ProgressBar
@@ -73,8 +73,8 @@ export function MetricCards({ user, streak, metrics }: MetricCardsProps) {
           />
 
           <div className="metric-card__footer">
-            <span>Tier: <strong>{user.title}</strong></span>
-            <span className="text-violet">{user.nextLevelXp - user.currentXp} XP to Lvl {user.level + 1}</span>
+            <span>{t('metricCards.tier') + " "}<strong>{user.title}</strong></span>
+            <span className="text-violet">{t('metricCards.valueXpToLvlValue1', { value: user.nextLevelXp - user.currentXp, value1: user.level + 1 })}</span>
           </div>
         </div>
       </article>
@@ -91,10 +91,10 @@ export function MetricCards({ user, streak, metrics }: MetricCardsProps) {
         </div>
 
         <div className="metric-card__body">
-          <span className="metric-card__label">Average Retention</span>
+          <span className="metric-card__label">{t('metricCards.averageRetention')}</span>
           <div className="metric-card__value-group">
-            <span className="metric-card__value">{metrics.retentionRate}%</span>
-            <span className="metric-card__unit">Retrieval</span>
+            <span className="metric-card__value">{t('metricCards.retentionrate', { retentionRate: metrics.retentionRate })}</span>
+            <span className="metric-card__unit">{t('metricCards.retrieval')}</span>
           </div>
 
           <ProgressBar
@@ -105,7 +105,7 @@ export function MetricCards({ user, streak, metrics }: MetricCardsProps) {
           />
 
           <div className="metric-card__footer">
-            <span>Reviewed today: <strong>{metrics.cardsReviewedToday} cards</strong></span>
+            <span>{t('metricCards.reviewedToday') + " "}<strong>{t('metricCards.cardsreviewedtodayCards', { cardsReviewedToday: metrics.cardsReviewedToday })}</strong></span>
           </div>
         </div>
       </article>
@@ -116,22 +116,22 @@ export function MetricCards({ user, streak, metrics }: MetricCardsProps) {
           <div className="metric-card__icon metric-card__icon--trophy">
             <TrophyIcon size={22} />
           </div>
-          <span className="metric-card__pill">Season 1</span>
+          <span className="metric-card__pill">{t('metricCards.season1')}</span>
         </div>
 
         <div className="metric-card__body">
-          <span className="metric-card__label">Global Standing</span>
+          <span className="metric-card__label">{t('metricCards.globalStanding')}</span>
           <div className="metric-card__value-group">
             <span className="metric-card__value text-gradient">{user.globalRank}</span>
           </div>
 
           <div className="metric-card__stat-line">
-            <span>Focused Study Time</span>
-            <strong>{metrics.totalStudyHours} hrs</strong>
+            <span>{t('metricCards.focusedStudyTime')}</span>
+            <strong>{t('metricCards.totalstudyhoursHrs', { totalStudyHours: metrics.totalStudyHours })}</strong>
           </div>
 
           <div className="metric-card__footer">
-            <span>Mastery Tier</span>
+            <span>{t('metricCards.masteryTier')}</span>
             <span className="metric-card__link">
               {user.title}
             </span>

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { GameSessionSummary, RecallChallengeCard } from '../../types/game.ts';
 import { CodeRecallGame } from './CodeRecallGame.tsx';
@@ -29,6 +30,7 @@ const sampleDeck: RecallChallengeCard[] = [
 ];
 
 export function InteractiveDemo({ onExit }: { onExit: () => void }) {
+  const { t } = useI18n();
   const [deck, setDeck] = useState(sampleDeck);
   const [summary, setSummary] = useState<GameSessionSummary | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -45,8 +47,8 @@ export function InteractiveDemo({ onExit }: { onExit: () => void }) {
   return (
     <main className="interactive-demo">
       <header>
-        <h1 ref={heading} tabIndex={-1}>Sample Study Deck</h1>
-        <p className="text-muted">Math fundamentals. Demo results stay out of your study history and progress.</p>
+        <h1 ref={heading} tabIndex={-1}>{t('interactiveDemo.sampleStudyDeck')}</h1>
+        <p className="text-muted">{t('interactiveDemo.mathFundamentalsDemoResultsStayOut')}</p>
       </header>
       {summary ? (
         <GameSessionSummaryView

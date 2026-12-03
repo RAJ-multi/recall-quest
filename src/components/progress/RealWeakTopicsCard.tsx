@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import type { RealWeakTopic } from '../../types/analytics.ts';
 import { Card } from '../common/Card.tsx';
 import { Badge } from '../common/Badge.tsx';
@@ -9,11 +10,12 @@ interface RealWeakTopicsCardProps {
 }
 
 export function RealWeakTopicsCard({ weakTopics, onPracticeTopic }: RealWeakTopicsCardProps) {
+  const { t } = useI18n();
   if (weakTopics.length === 0) {
     return (
       <Card
-        title="Weak Topics & Retention Gaps"
-        subtitle="Algorithmic detection of concepts requiring immediate reinforcement"
+        title={t('realWeakTopicsCard.weakTopicsRetentionGaps')}
+        subtitle={t('realWeakTopicsCard.algorithmicDetectionOfConceptsRequiringImmediate')}
         icon={<AlertTriangleIcon size={20} />}
         variant="default"
         className="real-weak-topics-card"
@@ -22,10 +24,8 @@ export function RealWeakTopicsCard({ weakTopics, onPracticeTopic }: RealWeakTopi
           <div className="real-weak-empty-icon-wrap">
             <CheckCircleIcon size={32} />
           </div>
-          <h3>Zero High-Friction Topics Detected</h3>
-          <p>
-            All concepts tested in your recent recall sessions have demonstrated consistent retention above 70% with no unrecovered retrieval lapses.
-          </p>
+          <h3>{t('realWeakTopicsCard.zeroHighFrictionTopicsDetected')}</h3>
+          <p>{t('realWeakTopicsCard.allConceptsTestedInYourRecent')}</p>
         </div>
       </Card>
     );
@@ -33,13 +33,11 @@ export function RealWeakTopicsCard({ weakTopics, onPracticeTopic }: RealWeakTopi
 
   return (
     <Card
-      title="Weak Topics & Retention Gaps"
-      subtitle="Algorithmic detection of concepts requiring immediate reinforcement"
+      title={t('realWeakTopicsCard.weakTopicsRetentionGaps')}
+      subtitle={t('realWeakTopicsCard.algorithmicDetectionOfConceptsRequiringImmediate')}
       icon={<AlertTriangleIcon size={20} />}
       headerAction={
-        <Badge variant="rose" icon={<AlertTriangleIcon size={12} />}>
-          {weakTopics.length} Topics Need Focus
-        </Badge>
+        <Badge variant="rose" icon={<AlertTriangleIcon size={12} />}>{t('realWeakTopicsCard.lengthTopicsNeedFocus', { length: weakTopics.length })}</Badge>
       }
       variant="highlight"
       className="real-weak-topics-card"
@@ -60,7 +58,7 @@ export function RealWeakTopicsCard({ weakTopics, onPracticeTopic }: RealWeakTopi
                 <span className="real-weak-topic-card__exam">• {topic.examTitle}</span>
               </div>
               <Badge variant={topic.urgency === 'critical' ? 'rose' : 'amber'} size="sm">
-                {topic.urgency === 'critical' ? 'Critical Urgency' : 'Moderate Priority'}
+                {topic.urgency === 'critical' ? t('realWeakTopicsCard.criticalUrgency') : t('realWeakTopicsCard.moderatePriority')}
               </Badge>
             </div>
 
@@ -70,7 +68,7 @@ export function RealWeakTopicsCard({ weakTopics, onPracticeTopic }: RealWeakTopi
 
             {topic.missedConcepts.length > 0 && (
               <div className="real-weak-topic-card__missed-section">
-                <span className="text-muted-label">Concepts With Lapsed Recall:</span>
+                <span className="text-muted-label">{t('realWeakTopicsCard.conceptsWithLapsedRecall')}</span>
                 <div className="real-weak-missed-chips">
                   {topic.missedConcepts.map((concept, idx) => (
                     <span key={idx} className="real-weak-missed-chip">
@@ -83,11 +81,9 @@ export function RealWeakTopicsCard({ weakTopics, onPracticeTopic }: RealWeakTopi
 
             <div className="real-weak-topic-card__footer">
               <div className="real-weak-topic-card__stats">
-                <span className="real-weak-stat">
-                  Accuracy: <strong className={topic.accuracyPercentage < 50 ? 'text-rose' : 'text-amber'}>{topic.accuracyPercentage}%</strong>
+                <span className="real-weak-stat">{t('realWeakTopicsCard.accuracy') + " "}<strong className={topic.accuracyPercentage < 50 ? 'text-rose' : 'text-amber'}>{t('realWeakTopicsCard.accuracypercentage', { accuracyPercentage: topic.accuracyPercentage })}</strong>
                 </span>
-                <span className="real-weak-stat">
-                  Misses: <strong>{topic.missedAttemptCount} of {topic.totalAttemptCount}</strong>
+                <span className="real-weak-stat">{t('realWeakTopicsCard.misses') + " "}<strong>{t('realWeakTopicsCard.missedattemptcountOfTotalattemptcount', { missedAttemptCount: topic.missedAttemptCount, totalAttemptCount: topic.totalAttemptCount })}</strong>
                 </span>
               </div>
 
@@ -96,7 +92,7 @@ export function RealWeakTopicsCard({ weakTopics, onPracticeTopic }: RealWeakTopi
                 className="btn btn--primary btn--sm"
                 onClick={() => onPracticeTopic(topic.examId, topic.topicId)}
               >
-                <span>Practice in Arena</span>
+                <span>{t('realWeakTopicsCard.practiceInArena')}</span>
                 <ArrowRightIcon size={14} />
               </button>
             </div>

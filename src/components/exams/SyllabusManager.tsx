@@ -1,3 +1,5 @@
+import { translateMessage } from '../../i18n/translateMessage.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type { ExamItem, SyllabusTopic } from '../../types/exam.ts';
@@ -35,6 +37,7 @@ export function SyllabusManager({
   onClose,
   currentTime,
 }: SyllabusManagerProps) {
+  const { t, language } = useI18n();
   // New topic state
   const [newTitle, setNewTitle] = useState('');
   const [newCards, setNewCards] = useState('');
@@ -52,7 +55,7 @@ export function SyllabusManager({
   // Filter state
   const [filter, setFilter] = useState<'all' | 'remaining' | 'completed'>('all');
 
-  const countdown = calculateCountdown(exam.examDate, exam.examTime, currentTime);
+  const countdown = calculateCountdown(exam.examDate, exam.examTime, currentTime, t);
   const completionPercentage = calculateSyllabusCompletion(exam.topics);
   const completedTopicsCount = exam.topics.filter((t) => t.completed).length;
   const totalTopicsCount = exam.topics.length;
@@ -197,7 +200,7 @@ export function SyllabusManager({
   });
 
   return (
-    <section className="syllabus-manager" aria-label={`Syllabus for ${exam.title}`}>
+    <section className="syllabus-manager" aria-label={t('syllabusManager.syllabusForTitle', { title: exam.title })}>
       {/* Top Header */}
       <div className="syllabus-manager__header">
         <div className="syllabus-manager__header-main">
@@ -205,14 +208,12 @@ export function SyllabusManager({
             <span className="exam-manage-card__subject">{exam.subject}</span>
             <Badge variant="violet" size="sm">
               <CalendarIcon size={12} />
-              <span>{formatExamDate(exam.examDate)}</span>
+              <span>{formatExamDate(exam.examDate, language)}</span>
             </Badge>
-            {getCountdownBadge(countdown)}
+            {getCountdownBadge(countdown, t)}
           </div>
-          <h2 className="syllabus-manager__title">{exam.title} Syllabus</h2>
-          <p className="syllabus-manager__subtitle">
-            Track individual chapters, conceptual modules and learning checkpoints
-          </p>
+          <h2 className="syllabus-manager__title">{t('syllabusManager.titleSyllabus', { title: exam.title })}</h2>
+          <p className="syllabus-manager__subtitle">{t('syllabusManager.trackIndividualChaptersConceptualModulesAnd')}</p>
         </div>
 
         {onClose && (
@@ -220,7 +221,7 @@ export function SyllabusManager({
             type="button"
             className="syllabus-manager__close-btn"
             onClick={onClose}
-            aria-label="Close syllabus inspector"
+            aria-label={t('syllabusManager.closeSyllabusInspector')}
           >
             <CloseIcon size={18} />
           </button>
@@ -231,20 +232,19 @@ export function SyllabusManager({
       <div className="syllabus-manager__stats-card">
         <div className="syllabus-manager__stats-row">
           <div>
-            <span className="text-muted-label">Readiness Target</span>
+            <span className="text-muted-label">{t('syllabusManager.readinessTarget')}</span>
             <div className="syllabus-manager__big-stat">
-              <span className="syllabus-manager__stat-num">{completionPercentage}%</span>
-              <span className="syllabus-manager__stat-label">Syllabus Mastered</span>
+              <span className="syllabus-manager__stat-num">{t('syllabusManager.completionpercentage', { completionPercentage })}</span>
+              <span className="syllabus-manager__stat-label">{t('syllabusManager.syllabusMastered')}</span>
             </div>
           </div>
           <div className="syllabus-manager__topics-count">
             <span className="syllabus-manager__count-badge">
-              <strong>{completedTopicsCount}</strong> / {totalTopicsCount} Topics
+              {t('syllabusManager.topicProgress', { completed: completedTopicsCount, total: totalTopicsCount })}
             </span>
             {totalTopicsCount > 0 && completedTopicsCount === totalTopicsCount && (
               <span className="syllabus-manager__mastery-stamp">
-                <CheckCircleIcon size={14} /> 100% Prepared
-              </span>
+                <CheckCircleIcon size={14} />{" " + t('syllabusManager.100Prepared')}</span>
             )}
           </div>
         </div>
@@ -272,19 +272,19 @@ export function SyllabusManager({
               className={`form-input syllabus-manager__title-input ${
                 titleError ? 'form-input--error' : ''
               }`}
-              placeholder="Add new topic or concept (e.g., Chapter 4: Synaptic Consolidation)..."
+              placeholder={t('syllabusManager.addNewTopicOrConceptE')}
               value={newTitle}
               onChange={(e) => {
                 setNewTitle(e.target.value);
                 if (titleError) setTitleError('');
               }}
-              aria-label="New topic title"
+              aria-label={t('syllabusManager.newTopicTitle')}
               aria-invalid={Boolean(titleError)}
               aria-describedby={titleError ? 'topic-title-error' : undefined}
             />
             {titleError && (
               <span id="topic-title-error" className="form-error-msg" role="alert">
-                {titleError}
+                {translateMessage(t, titleError)}
               </span>
             )}
           </div>
@@ -292,10 +292,10 @@ export function SyllabusManager({
           <button
             type="submit"
             className="btn btn--primary syllabus-manager__add-btn"
-            aria-label="Add topic to syllabus"
+            aria-label={t('syllabusManager.addTopicToSyllabus')}
           >
             <PlusIcon size={16} />
-            <span>Add Topic</span>
+            <span>{t('syllabusManager.addTopic')}</span>
           </button>
         </div>
 
@@ -305,7 +305,7 @@ export function SyllabusManager({
             className="btn btn--ghost btn--sm syllabus-manager__toggle-extra"
             onClick={() => setShowExtraFields(!showExtraFields)}
           >
-            {showExtraFields ? 'Hide Notes & Cards' : '+ Add Study Notes / Cards'}
+            {showExtraFields ? t('syllabusManager.hideNotesCards') : t('syllabusManager.addStudyNotesCards')}
           </button>
         </div>
 
@@ -313,9 +313,7 @@ export function SyllabusManager({
           <div className="syllabus-manager__extra-fields">
             <div className="form-grid-2">
               <div className="form-group">
-                <label className="form-label" htmlFor="topic-cards-input">
-                  Estimated Flashcards (1–500)
-                </label>
+                <label className="form-label" htmlFor="topic-cards-input">{t('syllabusManager.estimatedFlashcards1500')}</label>
                 <input
                   id="topic-cards-input"
                   type="number"
@@ -334,19 +332,17 @@ export function SyllabusManager({
                 />
                 {cardsError && (
                   <span id="topic-cards-error" className="form-error-msg" role="alert">
-                    {cardsError}
+                    {translateMessage(t, cardsError)}
                   </span>
                 )}
               </div>
               <div className="form-group">
-                <label className="form-label" htmlFor="topic-notes-input">
-                  Key Concept Notes / High-Yield Focus
-                </label>
+                <label className="form-label" htmlFor="topic-notes-input">{t('syllabusManager.keyConceptNotesHighYieldFocus')}</label>
                 <input
                   id="topic-notes-input"
                   type="text"
                   className="form-input"
-                  placeholder="e.g., High-yield formula, derive during run"
+                  placeholder={t('syllabusManager.eGHighYieldFormulaDerive')}
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                 />
@@ -363,23 +359,17 @@ export function SyllabusManager({
             type="button"
             className={`filter-pill ${filter === 'all' ? 'filter-pill--active' : ''}`}
             onClick={() => setFilter('all')}
-          >
-            All Topics ({totalTopicsCount})
-          </button>
+          >{t('syllabusManager.allTopicsTotaltopicscount', { totalTopicsCount })}</button>
           <button
             type="button"
             className={`filter-pill ${filter === 'remaining' ? 'filter-pill--active' : ''}`}
             onClick={() => setFilter('remaining')}
-          >
-            Remaining ({totalTopicsCount - completedTopicsCount})
-          </button>
+          >{t('syllabusManager.remainingValue', { value: totalTopicsCount - completedTopicsCount })}</button>
           <button
             type="button"
             className={`filter-pill ${filter === 'completed' ? 'filter-pill--active' : ''}`}
             onClick={() => setFilter('completed')}
-          >
-            Completed ({completedTopicsCount})
-          </button>
+          >{t('syllabusManager.completedCompletedtopicscount', { completedTopicsCount })}</button>
         </div>
       </div>
 
@@ -390,21 +380,21 @@ export function SyllabusManager({
           </div>
           <h3 className="syllabus-empty-state__title">
             {totalTopicsCount === 0
-              ? 'No syllabus topics added yet'
+              ? t('syllabusManager.noSyllabusTopicsAddedYet')
               : filter === 'completed'
-                ? 'No topics marked completed yet'
-                : 'All topics are completed! 🎉'}
+                ? t('syllabusManager.noTopicsMarkedCompletedYet')
+                : t('syllabusManager.allTopicsAreCompleted')}
           </h3>
           <p className="syllabus-empty-state__desc">
             {totalTopicsCount === 0
-              ? 'Break down this exam into digestible chapters, lecture modules, or memory decks to automatically track readiness.'
+              ? t('syllabusManager.breakDownThisExamIntoDigestible')
               : filter === 'completed'
-                ? 'Click the checkbox on any topic once you have revised it.'
-                : 'Great job! You have revised all topics in this syllabus.'}
+                ? t('syllabusManager.clickTheCheckboxOnAnyTopic')
+                : t('syllabusManager.greatJobYouHaveRevisedAll')}
           </p>
         </div>
       ) : (
-        <ul className="syllabus-topic-list" aria-label="Syllabus topics">
+        <ul className="syllabus-topic-list" aria-label={t('syllabusManager.syllabusTopics')}>
           {filteredTopics.map((topic) => {
             const isEditing = editingTopicId === topic.id;
 
@@ -426,15 +416,15 @@ export function SyllabusManager({
                         if (editError) setEditError('');
                       }}
                       onKeyDown={(e) => handleInlineKeyDown(e, topic.id)}
-                      placeholder="Topic title..."
-                      aria-label="Edit topic title"
+                      placeholder={t('syllabusManager.topicTitle')}
+                      aria-label={t('syllabusManager.editTopicTitle')}
                       aria-invalid={Boolean(editError)}
                       aria-describedby={editError ? `edit-error-${topic.id}` : undefined}
                       autoFocus
                     />
                     {editError && (
                       <span id={`edit-error-${topic.id}`} className="form-error-msg" role="alert">
-                        {editError}
+                        {translateMessage(t, editError)}
                       </span>
                     )}
                     <input
@@ -443,13 +433,11 @@ export function SyllabusManager({
                       value={editNotes}
                       onChange={(e) => setEditNotes(e.target.value)}
                       onKeyDown={(e) => handleInlineKeyDown(e, topic.id)}
-                      placeholder="Optional study notes..."
-                      aria-label="Edit optional study notes"
+                      placeholder={t('syllabusManager.optionalStudyNotes')}
+                      aria-label={t('syllabusManager.editOptionalStudyNotes')}
                     />
                     <div className="syllabus-topic-edit-actions">
-                      <span className="text-muted-tiny keyboard-hint-span">
-                        Press Enter to save, Esc to cancel
-                      </span>
+                      <span className="text-muted-tiny keyboard-hint-span">{t('syllabusManager.pressEnterToSaveEscTo')}</span>
                       <button
                         type="button"
                         className="btn btn--outline btn--sm"
@@ -457,16 +445,12 @@ export function SyllabusManager({
                           setEditingTopicId(null);
                           setEditError('');
                         }}
-                      >
-                        Cancel
-                      </button>
+                      >{t('syllabusManager.cancel')}</button>
                       <button
                         type="button"
                         className="btn btn--primary btn--sm"
                         onClick={() => handleSaveEdit(topic.id)}
-                      >
-                        Save
-                      </button>
+                      >{t('syllabusManager.save')}</button>
                     </div>
                   </div>
                 ) : (
@@ -479,8 +463,8 @@ export function SyllabusManager({
                       onClick={() => handleToggleTopic(topic.id)}
                       aria-label={
                         topic.completed
-                          ? `Mark "${topic.title}" as incomplete`
-                          : `Mark "${topic.title}" as completed`
+                          ? t('syllabusManager.markTitleAsIncomplete', { title: topic.title })
+                          : t('syllabusManager.markTitleAsCompleted', { title: topic.title })
                       }
                     >
                       {topic.completed ? (
@@ -502,9 +486,7 @@ export function SyllabusManager({
                       {(topic.notes || topic.estimatedCards) && (
                         <div className="syllabus-topic-item__meta">
                           {topic.estimatedCards && (
-                            <span className="syllabus-topic-item__cards-pill">
-                              {topic.estimatedCards} cards
-                            </span>
+                            <span className="syllabus-topic-item__cards-pill">{t('syllabusManager.estimatedcardsCards', { estimatedCards: topic.estimatedCards })}</span>
                           )}
                           {topic.notes && (
                             <span className="syllabus-topic-item__notes">
@@ -520,8 +502,8 @@ export function SyllabusManager({
                         type="button"
                         className="btn btn--ghost btn--sm syllabus-topic-item__action-btn"
                         onClick={() => handleStartEdit(topic)}
-                        aria-label={`Edit topic "${topic.title}"`}
-                        title="Edit topic"
+                        aria-label={t('syllabusManager.editTopicTitle681c8', { title: topic.title })}
+                        title={t('syllabusManager.editTopic')}
                       >
                         <EditIcon size={14} />
                       </button>
@@ -529,8 +511,8 @@ export function SyllabusManager({
                         type="button"
                         className="btn btn--ghost btn--sm syllabus-topic-item__action-btn syllabus-topic-item__delete-btn"
                         onClick={() => handleDeleteTopic(topic.id)}
-                        aria-label={`Delete topic "${topic.title}"`}
-                        title="Delete topic"
+                        aria-label={t('syllabusManager.deleteTopicTitle', { title: topic.title })}
+                        title={t('syllabusManager.deleteTopic')}
                       >
                         <TrashIcon size={14} />
                       </button>

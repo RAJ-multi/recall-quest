@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState } from 'react';
 import { SendIcon } from '../common/Icons.tsx';
 
@@ -7,6 +8,7 @@ interface ChatInputBarProps {
 }
 
 export function ChatInputBar({ onSendMessage, disabled = false }: ChatInputBarProps) {
+  const { t } = useI18n();
   const [text, setText] = useState('');
 
   const handleSubmit = (e?: React.FormEvent) => {
@@ -29,7 +31,7 @@ export function ChatInputBar({ onSendMessage, disabled = false }: ChatInputBarPr
       <textarea
         className="chat-input-textarea"
         rows={1}
-        placeholder="Ask anything about your exams, weak topics, or study plan..."
+        placeholder={t('chatInputBar.askAnythingAboutYourExamsWeak')}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={handleKeyDown}
@@ -39,7 +41,7 @@ export function ChatInputBar({ onSendMessage, disabled = false }: ChatInputBarPr
         type="submit"
         className="chat-input-send-btn"
         disabled={!text.trim() || disabled}
-        aria-label="Send message"
+        aria-label={t('chatInputBar.sendMessage')}
       >
         <SendIcon size={16} />
       </button>

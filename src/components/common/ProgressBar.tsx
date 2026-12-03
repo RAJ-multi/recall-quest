@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 export type ProgressVariant = 'violet' | 'emerald' | 'amber' | 'gradient';
 
 interface ProgressBarProps {
@@ -19,6 +20,7 @@ export function ProgressBar({
   label,
   className = '',
 }: ProgressBarProps) {
+  const { t } = useI18n();
   const clampedValue = Math.min(Math.max(0, value), max);
   const percentage = Math.round((clampedValue / max) * 100);
 
@@ -26,8 +28,8 @@ export function ProgressBar({
     <div className={`progress-container ${className}`.trim()}>
       {showLabel && (
         <div className="progress-labels">
-          <span className="progress-label-text">{label ?? 'Progress'}</span>
-          <span className="progress-value-text">{percentage}%</span>
+          <span className="progress-label-text">{label ?? t('progressBar.progress')}</span>
+          <span className="progress-value-text">{t('progressBar.percentage', { percentage })}</span>
         </div>
       )}
       <div
@@ -37,7 +39,7 @@ export function ProgressBar({
         aria-valuenow={clampedValue}
         aria-valuemin={0}
         aria-valuemax={max}
-        aria-label={label ?? `Progress: ${percentage}%`}
+        aria-label={label ?? t('progressBar.progressPercentage', { percentage })}
       >
         <div
           className={`progress-fill progress-fill--${variant}`}

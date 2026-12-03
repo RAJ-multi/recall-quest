@@ -1,5 +1,9 @@
+import { translateMessage } from '../../i18n/translateMessage.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/useAuth.ts';
+import { LanguagePicker } from '../common/LanguagePicker.tsx';
+import { loadAppSettings, saveAppSettings } from '../../services/settingsStorage.ts';
 import { isRateLimitError } from '../../services/authCallbackUtils.ts';
 import {
   LogoIcon,
@@ -12,6 +16,7 @@ import {
 type AuthView = 'login' | 'register' | 'forgot_password';
 
 export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
+  const { t, preference, setPreference } = useI18n();
   const {
     signInWithEmail,
     signUpWithEmail,
@@ -203,10 +208,8 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
             <LogoIcon size={36} />
           </div>
           <h1 className="auth-brand-title">RECALL QUEST</h1>
-          <p className="auth-brand-tagline">Mastery Engine • Cognitive Science Spaced Repetition</p>
-          <button type="button" className="btn btn--primary auth-interactive-demo-btn" onClick={onTryDemo}>
-            Try Interactive Demo
-          </button>
+          <p className="auth-brand-tagline">{t('authPage.masteryEngineCognitiveScienceSpacedRepetition')}</p>
+          <button type="button" className="btn btn--primary auth-interactive-demo-btn" onClick={onTryDemo}>{t('authPage.tryInteractiveDemo')}</button>
         </div>
 
         {/* Global Error or Notice Alerts */}
@@ -214,7 +217,7 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
           <div className="auth-alert auth-alert--error" role="alert">
             <AlertTriangleIcon size={18} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-              <span>{activeError}</span>
+              <span>{translateMessage(t, activeError)}</span>
               {isUnconfirmedEmailError && resendTargetEmail && (
                 <div>
                   <button
@@ -224,10 +227,10 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
                     disabled={isResending || resendCooldown > 0}
                   >
                     {isResending
-                      ? 'Sending...'
+                      ? t('authPage.sending')
                       : resendCooldown > 0
-                      ? `Resend available in ${resendCooldown}s`
-                      : 'Resend Verification Email'}
+                      ? t('authPage.resendAvailableInResendcooldownS', { resendCooldown })
+                      : t('authPage.resendVerificationEmail')}
                   </button>
                 </div>
               )}
@@ -238,7 +241,7 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
         {notice && (
           <div className="auth-alert auth-alert--success" role="status">
             <CheckCircleIcon size={18} />
-            <span>{notice}</span>
+            <span>{translateMessage(t, notice)}</span>
           </div>
         )}
 
@@ -247,18 +250,15 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
           <div className="auth-demo-banner">
             <div className="auth-demo-banner__header">
               <SparklesIcon size={16} className="text-violet" />
-              <strong>Local Prototype / Demo Mode Available</strong>
+              <strong>{t('authPage.localPrototypeDemoModeAvailable')}</strong>
             </div>
-            <p>
-              Supabase public keys are not yet configured in <code>.env</code>. You can start immediately
-              in <strong>Guest Mode</strong> or configure the Supabase URL and publishable key to enable sign-in.
-            </p>
+            <p>{t('authPage.supabasePublicKeysAreNotYet') + " "}<code>{t('authPage.env')}</code>{t('authPage.youCanStartImmediatelyIn') + " "}<strong>{t('authPage.guestMode')}</strong>{" " + t('authPage.orConfigureTheSupabaseUrlAnd')}</p>
             <button
               type="button"
               className="btn btn--secondary auth-guest-btn"
               onClick={continueAsGuest}
             >
-              <span>Continue in Guest Mode</span>
+              <span>{t('authPage.continueInGuestMode')}</span>
               <ZapIcon size={14} />
             </button>
           </div>
@@ -268,8 +268,8 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
         {view === 'login' && (
           <form className="auth-form" onSubmit={handleLogin} noValidate>
             <div className="auth-view-header">
-              <h2 className="auth-view-title">Welcome Back</h2>
-              <p className="auth-view-subtitle">Enter your credentials to access your syllabus decks & review queues.</p>
+              <h2 className="auth-view-title">{t('authPage.welcomeBack')}</h2>
+              <p className="auth-view-subtitle">{t('authPage.enterYourCredentialsToAccessYour')}</p>
             </div>
 
             {/* Google OAuth Button */}
@@ -297,15 +297,15 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
                   d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                 />
               </svg>
-              <span>Continue with Google</span>
+              <span>{t('authPage.continueWithGoogle')}</span>
             </button>
 
             <div className="auth-divider">
-              <span>or sign in with email</span>
+              <span>{t('authPage.orSignInWithEmail')}</span>
             </div>
 
             <div className="auth-field">
-              <label className="auth-field__label" htmlFor="login-email">Email Address</label>
+              <label className="auth-field__label" htmlFor="login-email">{t('authPage.emailAddress')}</label>
               <input
                 id="login-email"
                 type="email"
@@ -320,14 +320,12 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
 
             <div className="auth-field">
               <div className="auth-field__row">
-                <label className="auth-field__label" htmlFor="login-password">Password</label>
+                <label className="auth-field__label" htmlFor="login-password">{t('authPage.password')}</label>
                 <button
                   type="button"
                   className="auth-link-btn"
                   onClick={() => switchView('forgot_password')}
-                >
-                  Forgot password?
-                </button>
+                >{t('authPage.forgotPassword')}</button>
               </div>
               <input
                 id="login-password"
@@ -346,18 +344,16 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
               className="btn btn--primary auth-submit-btn"
               disabled={isSubmitting || !isSupabaseConfigured}
             >
-              {isSubmitting ? 'Signing in...' : 'Sign In to Quest'}
+              {isSubmitting ? t('authPage.signingIn') : t('authPage.signInToQuest')}
             </button>
 
             <div className="auth-footer-switch">
-              <span>Don't have an account?</span>
+              <span>{t('authPage.donTHaveAnAccount')}</span>
               <button
                 type="button"
                 className="auth-link-bold"
                 onClick={() => switchView('register')}
-              >
-                Create Account
-              </button>
+              >{t('authPage.createAccount')}</button>
             </div>
           </form>
         )}
@@ -366,8 +362,8 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
         {view === 'register' && (
           <form className="auth-form" onSubmit={handleRegister} noValidate>
             <div className="auth-view-header">
-              <h2 className="auth-view-title">Begin Your Quest</h2>
-              <p className="auth-view-subtitle">Create a personalized profile to synchronize retention across devices.</p>
+              <h2 className="auth-view-title">{t('authPage.beginYourQuest')}</h2>
+              <p className="auth-view-subtitle">{t('authPage.createAPersonalizedProfileToSynchronize')}</p>
             </div>
 
             <button
@@ -394,20 +390,20 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
                   d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                 />
               </svg>
-              <span>Sign up with Google</span>
+              <span>{t('authPage.signUpWithGoogle')}</span>
             </button>
 
             <div className="auth-divider">
-              <span>or register with email</span>
+              <span>{t('authPage.orRegisterWithEmail')}</span>
             </div>
 
             <div className="auth-field">
-              <label className="auth-field__label" htmlFor="register-name">Full Name / Scholar Alias</label>
+              <label className="auth-field__label" htmlFor="register-name">{t('authPage.fullNameScholarAlias')}</label>
               <input
                 id="register-name"
                 type="text"
                 className="input auth-input"
-                placeholder="Elena Rostova"
+                placeholder={t('authPage.elenaRostova')}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 autoComplete="name"
@@ -416,7 +412,7 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
             </div>
 
             <div className="auth-field">
-              <label className="auth-field__label" htmlFor="register-email">Email Address</label>
+              <label className="auth-field__label" htmlFor="register-email">{t('authPage.emailAddress')}</label>
               <input
                 id="register-email"
                 type="email"
@@ -430,12 +426,12 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
             </div>
 
             <div className="auth-field">
-              <label className="auth-field__label" htmlFor="register-password">Password</label>
+              <label className="auth-field__label" htmlFor="register-password">{t('authPage.password')}</label>
               <input
                 id="register-password"
                 type="password"
                 className="input auth-input"
-                placeholder="Minimum 8 characters"
+                placeholder={t('authPage.minimum8Characters')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
@@ -448,18 +444,16 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
               className="btn btn--primary auth-submit-btn"
               disabled={isSubmitting || !isSupabaseConfigured}
             >
-              {isSubmitting ? 'Creating Account...' : 'Register Account'}
+              {isSubmitting ? t('authPage.creatingAccount') : t('authPage.registerAccount')}
             </button>
 
             <div className="auth-footer-switch">
-              <span>Already registered?</span>
+              <span>{t('authPage.alreadyRegistered')}</span>
               <button
                 type="button"
                 className="auth-link-bold"
                 onClick={() => switchView('login')}
-              >
-                Sign In
-              </button>
+              >{t('authPage.signIn')}</button>
             </div>
           </form>
         )}
@@ -468,12 +462,12 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
         {view === 'forgot_password' && (
           <form className="auth-form" onSubmit={handleForgotPassword} noValidate>
             <div className="auth-view-header">
-              <h2 className="auth-view-title">Reset Password</h2>
-              <p className="auth-view-subtitle">Enter your registered email and we'll send a secure password recovery link.</p>
+              <h2 className="auth-view-title">{t('authPage.resetPassword')}</h2>
+              <p className="auth-view-subtitle">{t('authPage.enterYourRegisteredEmailAndWe')}</p>
             </div>
 
             <div className="auth-field">
-              <label className="auth-field__label" htmlFor="forgot-email">Account Email</label>
+              <label className="auth-field__label" htmlFor="forgot-email">{t('authPage.accountEmail')}</label>
               <input
                 id="forgot-email"
                 type="email"
@@ -492,10 +486,10 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
               disabled={isSubmitting || resetCooldown > 0 || !isSupabaseConfigured}
             >
               {isSubmitting
-                ? 'Sending Link...'
+                ? t('authPage.sendingLink')
                 : resetCooldown > 0
-                  ? `Try again in ${resetCooldown}s`
-                  : 'Send Recovery Link'}
+                  ? t('authPage.tryAgainInResetcooldownS', { resetCooldown })
+                  : t('authPage.sendRecoveryLink')}
             </button>
 
             <div className="auth-footer-switch">
@@ -503,9 +497,7 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
                 type="button"
                 className="auth-link-btn"
                 onClick={() => switchView('login')}
-              >
-                ← Return to Sign In
-              </button>
+              >{t('authPage.returnToSignIn')}</button>
             </div>
           </form>
         )}
@@ -516,10 +508,15 @@ export function AuthPage({ onTryDemo }: { onTryDemo: () => void }) {
             type="button"
             className="auth-guest-link"
             onClick={continueAsGuest}
-          >
-            Explore as Guest without an account →
-          </button>
+          >{t('authPage.exploreAsGuestWithoutAnAccount')}</button>
         </div>
+        <LanguagePicker
+          value={preference}
+          onChange={(language) => {
+            saveAppSettings({ ...loadAppSettings().settings, language });
+            setPreference(language);
+          }}
+        />
       </div>
     </div>
   );

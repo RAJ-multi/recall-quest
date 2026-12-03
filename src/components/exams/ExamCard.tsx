@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import type { ExamItem } from '../../types/exam.ts';
 import {
   calculateCountdown,
@@ -34,33 +35,32 @@ export function ExamCard({
   onDelete,
   currentTime,
 }: ExamCardProps) {
-  const countdown = calculateCountdown(exam.examDate, exam.examTime, currentTime);
+  const { t, language } = useI18n();
+  const countdown = calculateCountdown(exam.examDate, exam.examTime, currentTime, t);
   const completionPercentage = calculateSyllabusCompletion(exam.topics);
   const completedTopicsCount = exam.topics.filter((t) => t.completed).length;
   const totalTopicsCount = exam.topics.length;
-  const formattedDate = formatExamDate(exam.examDate);
+  const formattedDate = formatExamDate(exam.examDate, language);
 
   return (
     <article
       className={`exam-manage-card ${isSelected ? 'exam-manage-card--selected' : ''}`}
-      aria-label={`Exam: ${exam.title}`}
+      aria-label={t('examCard.examTitle', { title: exam.title })}
     >
       <div className="exam-manage-card__top">
         <div className="exam-manage-card__title-area">
           <div className="exam-manage-card__meta-tags">
             <span className="exam-manage-card__subject">{exam.subject}</span>
             {exam.isSample && (
-              <Badge variant="neutral" size="sm">
-                Sample
-              </Badge>
+              <Badge variant="neutral" size="sm">{t('examCard.sample')}</Badge>
             )}
           </div>
           <h3 className="exam-manage-card__title">{exam.title}</h3>
         </div>
 
         <div className="exam-manage-card__status-badges">
-          {getPriorityBadge(exam.priority)}
-          {getCountdownBadge(countdown)}
+          {getPriorityBadge(exam.priority, t)}
+          {getCountdownBadge(countdown, t)}
         </div>
       </div>
 
@@ -72,7 +72,7 @@ export function ExamCard({
         {exam.examTime && (
           <div className="exam-manage-card__schedule-item">
             <ClockIcon size={14} />
-            <span>{exam.examTime} hrs</span>
+            <span>{t('examCard.examtimeHrs', { examTime: exam.examTime })}</span>
           </div>
         )}
         <div className="exam-manage-card__schedule-item exam-manage-card__schedule-item--muted">
@@ -85,8 +85,8 @@ export function ExamCard({
 
       <div className="exam-manage-card__progress-section">
         <div className="exam-manage-card__progress-header">
-          <span className="exam-manage-card__progress-label">Syllabus Completion</span>
-          <span className="exam-manage-card__progress-val">{completionPercentage}%</span>
+          <span className="exam-manage-card__progress-label">{t('examCard.syllabusCompletion')}</span>
+          <span className="exam-manage-card__progress-val">{t('examCard.completionpercentage', { completionPercentage })}</span>
         </div>
         <ProgressBar
           value={completionPercentage}
@@ -100,13 +100,10 @@ export function ExamCard({
           height={6}
         />
         <div className="exam-manage-card__progress-footer">
-          <span>
-            {completedTopicsCount} of {totalTopicsCount} topics mastered
-          </span>
+          <span>{t('examCard.completedtopicscountOfTotaltopicscountTopicsMastered', { completedTopicsCount, totalTopicsCount })}</span>
           {completedTopicsCount === totalTopicsCount && totalTopicsCount > 0 && (
             <span className="exam-manage-card__complete-tag">
-              <CheckCircleIcon size={12} /> Complete
-            </span>
+              <CheckCircleIcon size={12} />{" " + t('examCard.complete')}</span>
           )}
         </div>
       </div>
@@ -117,21 +114,21 @@ export function ExamCard({
             type="button"
             className="btn btn--ghost btn--sm exam-manage-card__icon-btn"
             onClick={() => onEdit(exam)}
-            aria-label={`Edit exam details for ${exam.title}`}
-            title="Edit exam details"
+            aria-label={t('examCard.editExamDetailsForTitle', { title: exam.title })}
+            title={t('examCard.editExamDetails')}
           >
             <EditIcon size={15} />
-            <span>Edit</span>
+            <span>{t('examCard.edit')}</span>
           </button>
           <button
             type="button"
             className="btn btn--ghost btn--sm exam-manage-card__delete-btn"
             onClick={() => onDelete(exam.id)}
-            aria-label={`Delete exam ${exam.title}`}
-            title="Delete exam"
+            aria-label={t('examCard.deleteExamTitle', { title: exam.title })}
+            title={t('examCard.deleteExam')}
           >
             <TrashIcon size={15} />
-            <span>Delete</span>
+            <span>{t('examCard.delete')}</span>
           </button>
         </div>
 
@@ -141,9 +138,9 @@ export function ExamCard({
             isSelected ? 'btn--primary' : 'btn--outline'
           } exam-manage-card__syllabus-btn`}
           onClick={() => onSelect(exam.id)}
-          aria-label={`Manage syllabus for ${exam.title}`}
+          aria-label={t('examCard.manageSyllabusForTitle', { title: exam.title })}
         >
-          <span>{isSelected ? 'Viewing Syllabus' : 'Manage Syllabus'}</span>
+          <span>{isSelected ? t('examCard.viewingSyllabus') : t('examCard.manageSyllabus')}</span>
           <ArrowRightIcon size={13} />
         </button>
       </div>

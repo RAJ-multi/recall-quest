@@ -1,3 +1,6 @@
+import { formatSeconds } from '../../i18n/format.ts';
+import { translateMessage } from '../../i18n/translateMessage.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState, useEffect, useRef } from 'react';
 import type { RecallChallengeCard, RecallAttempt, GameSessionSummary, SpeechErrorType } from '../../types/game.ts';
 import { evaluateRecallAnswer, getConcealedRecallPrompt, getRecallGrade, summarizeRecallAttempts } from '../../services/recallEvaluator.ts';
@@ -7,6 +10,8 @@ import {
   getSpeechSupportDetails,
   startSpeechRecognitionSession,
 } from '../../services/speechRecognitionService.ts';
+import { MemorizationContent, RecallIntegrityNotice } from './RecallIntegrity.tsx';
+import { useRecallIntegrity } from '../../utils/useRecallIntegrity.ts';
 import { Card } from '../common/Card.tsx';
 import { Badge } from '../common/Badge.tsx';
 import { ProgressBar } from '../common/ProgressBar.tsx';
@@ -53,6 +58,8 @@ function VoiceRecallCardView({
   onCardAttempt,
   onSwitchToCodeMode,
 }: VoiceRecallCardViewProps) {
+  const { t, language } = useI18n();
+  const { reportBlocked, showNotice } = useRecallIntegrity();
   const [step, setStep] = useState<StepState>('memorizing');
   const [secondsLeft, setSecondsLeft] = useState(memorizeSeconds);
   const [spokenTranscript, setSpokenTranscript] = useState('');
@@ -219,10 +226,8 @@ function VoiceRecallCardView({
         <div className="game-phase game-phase--memorize">
           <div className="game-phase__badge-strip">
             <span className="game-phase__badge game-phase__badge--memorize">
-              <ClockIcon size={14} /> Memorize Concept
-            </span>
-            <span className="game-phase__timer-display">
-              Prepare to speak in <strong>{secondsLeft}s</strong>
+              <ClockIcon size={14} />{" " + t('voiceRecallGame.memorizeConcept')}</span>
+            <span className="game-phase__timer-display">{t('voiceRecallGame.prepareToSpeakIn') + " "}<strong>{formatSeconds(secondsLeft, language)}</strong>
             </span>
           </div>
 
@@ -233,20 +238,22 @@ function VoiceRecallCardView({
             />
           </div>
 
-          <div className="game-phase__prompt">
-            <span className="text-muted-label">Prompt</span>
-            <p className="game-phase__prompt-text">{card.prompt}</p>
-          </div>
+          <MemorizationContent onBlocked={reportBlocked}>
+            <div className="game-phase__prompt">
+              <span className="text-muted-label">{t('voiceRecallGame.prompt')}</span>
+              <p className="game-phase__prompt-text">{card.prompt}</p>
+            </div>
 
-          <div className="game-concept-reveal-box">
-            <span className="game-concept-reveal-box__label">Target Concept:</span>
-            <h2 className="game-concept-reveal-box__term">{card.term}</h2>
-            {card.contextNotes && (
-              <p className="game-concept-reveal-box__notes">
-                <BrainIcon size={16} /> {card.contextNotes}
-              </p>
-            )}
-          </div>
+            <div className="game-concept-reveal-box">
+              <span className="game-concept-reveal-box__label">{t('voiceRecallGame.targetConcept')}</span>
+              <h2 className="game-concept-reveal-box__term">{card.term}</h2>
+              {card.contextNotes && (
+                <p className="game-concept-reveal-box__notes">
+                  <BrainIcon size={16} /> {card.contextNotes}
+                </p>
+              )}
+            </div>
+          </MemorizationContent>
 
           <div className="game-phase__action-bar">
             <button
@@ -254,12 +261,10 @@ function VoiceRecallCardView({
               className="btn btn--primary"
               onClick={handleSkipMemorize}
             >
-              <span>Ready to Speak Now</span>
+              <span>{t('voiceRecallGame.readyToSpeakNow')}</span>
               <MicIcon size={16} />
             </button>
-            <span className="text-muted-tiny">
-              Say the concept clearly aloud when the microphone activates.
-            </span>
+            <span className="text-muted-tiny">{t('voiceRecallGame.sayTheConceptClearlyAloudWhen')}</span>
           </div>
         </div>
       )}
@@ -269,13 +274,12 @@ function VoiceRecallCardView({
         <div className="game-phase game-phase--recall">
           <div className="game-phase__badge-strip">
             <span className="game-phase__badge game-phase__badge--recall">
-              <MicIcon size={14} /> Voice Retrieval Active
-            </span>
-            <span className="text-muted-tiny">Your browser may send microphone audio to its speech recognition provider.</span>
+              <MicIcon size={14} />{" " + t('voiceRecallGame.voiceRetrievalActive')}</span>
+            <span className="text-muted-tiny">{t('voiceRecallGame.yourBrowserMaySendMicrophoneAudio')}</span>
           </div>
 
           <div className="game-phase__prompt">
-            <span className="text-muted-label">Recall Prompt</span>
+            <span className="text-muted-label">{t('voiceRecallGame.recallPrompt')}</span>
             <p className="game-phase__prompt-text">{getConcealedRecallPrompt(card)}</p>
           </div>
 
@@ -286,7 +290,7 @@ function VoiceRecallCardView({
               onClick={toggleListening}
               role="button"
               tabIndex={0}
-              aria-label={isListening ? 'Microphone listening. Tap to pause.' : 'Tap to start microphone'}
+              aria-label={isListening ? t('voiceRecallGame.microphoneListeningTapToPause') : t('voiceRecallGame.tapToStartMicrophone')}
             >
               {isListening ? <MicIcon size={36} /> : <MicOffIcon size={36} />}
             </div>
@@ -302,18 +306,18 @@ function VoiceRecallCardView({
             )}
 
             <p className="voice-recorder-status">
-              {isListening ? 'Listening for speech...' : 'Microphone paused. Click to speak.'}
+              {isListening ? t('voiceRecallGame.listeningForSpeech') : t('voiceRecallGame.microphonePausedClickToSpeak')}
             </p>
           </div>
 
           {/* Recognized Transcript Display Box */}
           <div className="voice-transcript-box">
-            <span className="text-muted-label">Live Recognized Speech:</span>
+            <span className="text-muted-label">{t('voiceRecallGame.liveRecognizedSpeech')}</span>
             <div className="voice-transcript-text">
               {activeTranscriptDisplay ? (
                 <span className="text-glow">{activeTranscriptDisplay}</span>
               ) : (
-                <span className="text-muted-italic">Say the concept into your microphone...</span>
+                <span className="text-muted-italic">{t('voiceRecallGame.sayTheConceptIntoYourMicrophone')}</span>
               )}
             </div>
           </div>
@@ -323,11 +327,9 @@ function VoiceRecallCardView({
             <div className="voice-error-banner" role="alert">
               <AlertTriangleIcon size={18} />
               <div className="voice-error-text">
-                <strong>{micError.message}</strong>
+                <strong>{translateMessage(t, micError.message)}</strong>
                 {micError.type === 'not-allowed' && (
-                  <span className="voice-error-sub">
-                    Ensure your browser permission allows microphone access for this origin.
-                  </span>
+                  <span className="voice-error-sub">{t('voiceRecallGame.ensureYourBrowserPermissionAllowsMicrophone')}</span>
                 )}
               </div>
               <button
@@ -335,8 +337,7 @@ function VoiceRecallCardView({
                 className="btn btn--outline btn--sm"
                 onClick={toggleListening}
               >
-                <RotateCcwIcon size={14} /> Retry Mic
-              </button>
+                <RotateCcwIcon size={14} />{" " + t('voiceRecallGame.retryMic')}</button>
             </div>
           )}
 
@@ -347,7 +348,7 @@ function VoiceRecallCardView({
               disabled={!activeTranscriptDisplay}
               onClick={() => handleSubmitVoiceAnswer()}
             >
-              <span>Verify Spoken Answer</span>
+              <span>{t('voiceRecallGame.verifySpokenAnswer')}</span>
               <CheckIcon size={18} />
             </button>
 
@@ -356,52 +357,43 @@ function VoiceRecallCardView({
               className="btn btn--outline btn--sm"
               onClick={onSwitchToCodeMode}
             >
-              <KeyboardIcon size={14} /> Switch to Typing Mode
-            </button>
+              <KeyboardIcon size={14} />{" " + t('voiceRecallGame.switchToTypingMode')}</button>
 
             <button
               type="button"
               className="btn btn--ghost btn--sm"
               onClick={() => handleSubmitVoiceAnswer('')}
-            >
-              Pass / Don&apos;t Remember
-            </button>
+            >{t('voiceRecallGame.passDonTRemember')}</button>
           </div>
         </div>
       )}
+
+      {step !== 'evaluating' && <RecallIntegrityNotice visible={showNotice} />}
 
       {/* Phase 3: Instant Evaluation */}
       {step === 'evaluating' && attempt && (
         <div className="game-phase game-phase--evaluating">
           <div className="game-phase__badge-strip">
             {grade === 'correct' ? (
-              <Badge variant="emerald" icon={<CheckIcon size={14} />}>
-                Exact Vocal Match (+{attempt.evaluation.xpAwarded} XP)
-              </Badge>
+              <Badge variant="emerald" icon={<CheckIcon size={14} />}>{t('voiceRecallGame.exactVocalMatchXpawardedXp', { xpAwarded: attempt.evaluation.xpAwarded })}</Badge>
             ) : grade === 'partial' ? (
-              <Badge variant="amber" icon={<ZapIcon size={14} />}>
-                Partial Match ({attempt.evaluation.accuracyPercentage}% credit) (+{attempt.evaluation.xpAwarded} XP)
-              </Badge>
+              <Badge variant="amber" icon={<ZapIcon size={14} />}>{t('voiceRecallGame.partialMatchAccuracypercentageCreditXpawardedXp', { accuracyPercentage: attempt.evaluation.accuracyPercentage, xpAwarded: attempt.evaluation.xpAwarded })}</Badge>
             ) : (
-              <Badge variant="rose" icon={<XIcon size={14} />}>
-                Retrieval Misaligned
-              </Badge>
+              <Badge variant="rose" icon={<XIcon size={14} />}>{t('voiceRecallGame.retrievalMisaligned')}</Badge>
             )}
-            <span className="text-muted-tiny">
-              Time taken: {(attempt.timeSpentMs / 1000).toFixed(1)}s
-            </span>
+            <span className="text-muted-tiny">{t('voiceRecallGame.timeTakenValueS', { value: new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(attempt.timeSpentMs / 1000) })}</span>
           </div>
 
           <div className="game-eval-comparison-panel">
             <div className="game-eval-comparison-col">
-              <span className="text-muted-label">Expected Concept:</span>
+              <span className="text-muted-label">{t('voiceRecallGame.expectedConcept')}</span>
               <p className="game-eval-comparison__term game-eval-comparison__term--expected">
                 {attempt.expectedTerm}
               </p>
             </div>
 
             <div className="game-eval-comparison-col">
-              <span className="text-muted-label">Recognized Speech:</span>
+              <span className="text-muted-label">{t('voiceRecallGame.recognizedSpeech')}</span>
               <p
                 className={`game-eval-comparison__term ${
                   grade !== 'missed'
@@ -409,7 +401,7 @@ function VoiceRecallCardView({
                     : 'game-eval-comparison__term--incorrect'
                 }`}
               >
-                {attempt.userResponse || <em className="text-muted">(No vocal input captured)</em>}
+                {attempt.userResponse || <em className="text-muted">{t('voiceRecallGame.noVocalInputCaptured')}</em>}
               </p>
             </div>
           </div>
@@ -417,7 +409,7 @@ function VoiceRecallCardView({
           {/* Diff breakdown */}
           {grade !== 'correct' && (
             <div className="game-diff-breakdown">
-              <span className="text-muted-label">Phonetic / Keyword Diff:</span>
+              <span className="text-muted-label">{t('voiceRecallGame.phoneticKeywordDiff')}</span>
               <div className="game-diff-chips">
                 {attempt.evaluation.diffSegments.map((segment, idx) => (
                   <span
@@ -433,7 +425,7 @@ function VoiceRecallCardView({
 
           <div className="game-eval-feedback-callout">
             <SparklesIcon size={18} />
-            <p>{attempt.evaluation.feedbackMessage}</p>
+            <p>{translateMessage(t, attempt.evaluation.feedbackMessage)}</p>
           </div>
 
           <div className="game-phase__action-bar">
@@ -444,11 +436,11 @@ function VoiceRecallCardView({
               autoFocus
             >
               <span>
-                {cardIndex + 1 < totalCards ? 'Next Vocal Card' : 'View Session Results'}
+                {cardIndex + 1 < totalCards ? t('voiceRecallGame.nextVocalCard') : t('voiceRecallGame.viewSessionResults')}
               </span>
               <ArrowRightIcon size={18} />
             </button>
-            <span className="text-muted-tiny">Press Enter to continue</span>
+            <span className="text-muted-tiny">{t('voiceRecallGame.pressEnterToContinue')}</span>
           </div>
         </div>
       )}
@@ -463,6 +455,7 @@ export function VoiceRecallGame({
   onCancel,
   onSwitchToCodeMode,
 }: VoiceRecallGameProps) {
+  const { t } = useI18n();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [attempts, setAttempts] = useState<RecallAttempt[]>([]);
   const [sessionStartTime] = useState<number>(() => Date.now());
@@ -504,10 +497,10 @@ export function VoiceRecallGame({
             <div className="game-unsupported-icon-wrap">
               <MicOffIcon size={36} />
             </div>
-            <h2>Speech Recognition Not Supported In This Browser</h2>
+            <h2>{t('voiceRecallGame.speechRecognitionNotSupportedInThis')}</h2>
             <p className="game-unsupported-text">
               {speechSupport.notice ??
-                'Your current browser does not have speech recognition enabled. You can switch to Code Recall mode to practice with keyboard typing instead.'}
+                t('voiceRecallGame.yourCurrentBrowserDoesNotHave')}
             </p>
 
             <div className="game-unsupported-actions">
@@ -517,15 +510,13 @@ export function VoiceRecallGame({
                 onClick={onSwitchToCodeMode}
               >
                 <KeyboardIcon size={18} />
-                <span>Switch to Code Recall (Keyboard Mode)</span>
+                <span>{t('voiceRecallGame.switchToCodeRecallKeyboardMode')}</span>
               </button>
               <button
                 type="button"
                 className="btn btn--outline"
                 onClick={onCancel}
-              >
-                Return to Arena Lobby
-              </button>
+              >{t('voiceRecallGame.returnToArenaLobby')}</button>
             </div>
           </div>
         </Card>
@@ -540,25 +531,17 @@ export function VoiceRecallGame({
       {/* Top Header */}
       <div className="game-stage-header">
         <div className="game-stage-header__meta">
-          <Badge variant="violet" icon={<VolumeIcon size={14} />}>
-            Voice Recall Arena
-          </Badge>
-          <span className="game-stage-header__exam-label">
-            Recall session
-          </span>
+          <Badge variant="violet" icon={<VolumeIcon size={14} />}>{t('voiceRecallGame.voiceRecallArena')}</Badge>
+          <span className="game-stage-header__exam-label">{t('voiceRecallGame.recallSession')}</span>
         </div>
         <div className="game-stage-header__actions">
-          <span className="game-stage-header__counter">
-            Card <strong>{currentIndex + 1}</strong> of {deck.length}
-          </span>
+          <span className="game-stage-header__counter">{t('voiceRecallGame.card') + " "}<strong>{currentIndex + 1}</strong>{" " + t('voiceRecallGame.ofLength', { length: deck.length })}</span>
           <button
             type="button"
             className="btn btn--outline btn--sm"
             onClick={onCancel}
-            aria-label="Exit current game session"
-          >
-            Exit Game
-          </button>
+            aria-label={t('voiceRecallGame.exitCurrentGameSession')}
+          >{t('voiceRecallGame.exitGame')}</button>
         </div>
       </div>
 

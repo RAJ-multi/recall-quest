@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import type { SrsQueueSummary } from '../../types/srs.ts';
 import { Card } from '../common/Card.tsx';
 import { Badge } from '../common/Badge.tsx';
@@ -24,13 +25,14 @@ export function SmartReviewCard({
   variant = 'highlight',
   className = '',
 }: SmartReviewCardProps) {
+  const { t } = useI18n();
   const totalDue = summary.dueTodayCount + summary.overdueCount;
   const isAllCaughtUp = totalDue === 0;
 
   return (
     <Card
-      title="Intelligent Spaced Review"
-      subtitle="Automated retention scheduling based on your actual retrieval latency"
+      title={t('smartReviewCard.intelligentSpacedReview')}
+      subtitle={t('smartReviewCard.automatedRetentionSchedulingBasedOnYour')}
       icon={<ClockIcon size={22} />}
       headerAction={
         <Badge
@@ -38,10 +40,10 @@ export function SmartReviewCard({
           icon={<SparklesIcon size={12} />}
         >
           {summary.overdueCount > 0
-            ? `${summary.overdueCount} Overdue`
+            ? t('smartReviewCard.overduecountOverdue', { overdueCount: summary.overdueCount })
             : totalDue > 0
-            ? `${totalDue} Due Today`
-            : 'Queue Clear'}
+            ? t('smartReviewCard.totaldueDueToday', { totalDue })
+            : t('smartReviewCard.queueClear')}
         </Badge>
       }
       variant={variant}
@@ -64,12 +66,12 @@ export function SmartReviewCard({
             </span>
             <div className="smart-review-stat-labels">
               <span className="smart-review-stat-title">
-                {isAllCaughtUp ? 'Concepts Due for Review' : 'Concepts Requiring Retrieval'}
+                {isAllCaughtUp ? t('smartReviewCard.conceptsDueForReview') : t('smartReviewCard.conceptsRequiringRetrieval')}
               </span>
               <span className="smart-review-stat-desc">
                 {isAllCaughtUp
-                  ? `${summary.upcomingCount} scheduled within the next 7 days`
-                  : `Calculated from your historical forgetting curve across ${summary.totalTrackedConcepts} tracked concepts`}
+                  ? t('smartReviewCard.upcomingcountScheduledWithinTheNext7', { upcomingCount: summary.upcomingCount })
+                  : t('smartReviewCard.calculatedFromYourHistoricalForgettingCurve', { totalTrackedConcepts: summary.totalTrackedConcepts })}
               </span>
             </div>
           </div>
@@ -83,7 +85,7 @@ export function SmartReviewCard({
                   onClick={() => onStartReview('all_due')}
                 >
                   <PlayIcon size={18} />
-                  <span>Review All Due ({totalDue})</span>
+                  <span>{t('smartReviewCard.reviewAllDueTotaldue', { totalDue })}</span>
                   <ArrowRightIcon size={16} />
                 </button>
 
@@ -94,14 +96,14 @@ export function SmartReviewCard({
                     onClick={() => onStartReview('overdue_only')}
                   >
                     <AlertTriangleIcon size={14} />
-                    <span>Focus Overdue ({summary.overdueCount})</span>
+                    <span>{t('smartReviewCard.focusOverdueOverduecount', { overdueCount: summary.overdueCount })}</span>
                   </button>
                 )}
               </>
             ) : (
               <div className="smart-review-caught-up-banner">
                 <CheckCircleIcon size={20} />
-                <span>Memory buffers consolidated. No concepts due right now!</span>
+                <span>{t('smartReviewCard.memoryBuffersConsolidatedNoConceptsDue')}</span>
               </div>
             )}
           </div>
@@ -115,11 +117,11 @@ export function SmartReviewCard({
             }`}
           >
             <div className="smart-review-tier-top">
-              <span className="smart-review-tier-label">Overdue</span>
+              <span className="smart-review-tier-label">{t('smartReviewCard.overdue')}</span>
               <AlertTriangleIcon size={14} />
             </div>
             <span className="smart-review-tier-num">{summary.overdueCount}</span>
-            <span className="text-muted-tiny">Lapsed beyond scheduled review date</span>
+            <span className="text-muted-tiny">{t('smartReviewCard.lapsedBeyondScheduledReviewDate')}</span>
           </div>
 
           <div
@@ -128,27 +130,27 @@ export function SmartReviewCard({
             }`}
           >
             <div className="smart-review-tier-top">
-              <span className="smart-review-tier-label">Due Today</span>
+              <span className="smart-review-tier-label">{t('smartReviewCard.dueToday')}</span>
               <ClockIcon size={14} />
             </div>
             <span className="smart-review-tier-num">{summary.dueTodayCount}</span>
-            <span className="text-muted-tiny">Optimal interval reached today</span>
+            <span className="text-muted-tiny">{t('smartReviewCard.optimalIntervalReachedToday')}</span>
           </div>
 
           <div className="smart-review-tier-card smart-review-tier-card--cyan">
             <div className="smart-review-tier-top">
-              <span className="smart-review-tier-label">Next 7 Days</span>
+              <span className="smart-review-tier-label">{t('smartReviewCard.next7Days')}</span>
               <CalendarCheckIcon size={14} />
             </div>
             <span className="smart-review-tier-num">{summary.upcomingCount}</span>
-            <span className="text-muted-tiny">Upcoming scheduled repetitions</span>
+            <span className="text-muted-tiny">{t('smartReviewCard.upcomingScheduledRepetitions')}</span>
           </div>
         </div>
 
         {/* Course-Specific Breakdown List */}
         {summary.examBreakdown.length > 0 && (
           <div className="smart-review-courses-section">
-            <span className="text-muted-label">Due By Course Syllabus</span>
+            <span className="text-muted-label">{t('smartReviewCard.dueByCourseSyllabus')}</span>
             <div className="smart-review-courses-list">
               {summary.examBreakdown.map((exam) => {
                 const examTotalDue = exam.dueCount + exam.overdueCount;
@@ -162,11 +164,9 @@ export function SmartReviewCard({
                     <div className="smart-review-course-actions">
                       <span className="smart-review-course-due-tag">
                         {examTotalDue > 0 ? (
-                          <strong className={exam.overdueCount > 0 ? 'text-rose' : 'text-amber'}>
-                            {examTotalDue} due
-                          </strong>
+                          <strong className={exam.overdueCount > 0 ? 'text-rose' : 'text-amber'}>{t('smartReviewCard.examtotaldueDue', { examTotalDue })}</strong>
                         ) : (
-                          <span className="text-muted">Clear</span>
+                          <span className="text-muted">{t('smartReviewCard.clear')}</span>
                         )}
                       </span>
 
@@ -175,9 +175,7 @@ export function SmartReviewCard({
                           type="button"
                           className="btn btn--outline btn--sm"
                           onClick={() => onStartReview('exam_due', exam.examId)}
-                        >
-                          Review Deck
-                        </button>
+                        >{t('smartReviewCard.reviewDeck')}</button>
                       )}
                     </div>
                   </div>

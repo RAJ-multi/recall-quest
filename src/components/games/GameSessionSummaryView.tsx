@@ -1,3 +1,5 @@
+import { formatSeconds } from '../../i18n/format.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { lazy, Suspense, useState } from 'react';
 import type { GameSessionSummary, RecallChallengeCard } from '../../types/game.ts';
 import { getRecallGrade, getReviewAttempts } from '../../services/recallEvaluator.ts';
@@ -43,6 +45,7 @@ function SessionSummary({
   onStartNewSession,
   onReturnToLobby,
 }: GameSessionSummaryViewProps) {
+  const { t, language } = useI18n();
   const [practicing, setPracticing] = useState(false);
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
 
@@ -64,38 +67,35 @@ function SessionSummary({
       {!practicing && <Card variant="highlight" className="game-summary-hero">
         <div className="game-summary-hero__inner">
           <div className="game-summary-hero__badge-row">
-            <Badge variant="violet" icon={<TrophyIcon size={14} />}>
-              Session Completed
-            </Badge>
+            <Badge variant="violet" icon={<TrophyIcon size={14} />}>{t('gameSessionSummaryView.sessionCompleted')}</Badge>
             <Badge variant="neutral" icon={summary.mode === 'code' ? <KeyboardIcon size={14} /> : <VolumeIcon size={14} />}>
-              {summary.mode === 'code' ? 'Code Recall Mode' : 'Voice Recall Mode'}
+              {summary.mode === 'code' ? t('gameSessionSummaryView.codeRecallMode') : t('gameSessionSummaryView.voiceRecallMode')}
             </Badge>
           </div>
 
           <h2 className="game-summary-hero__title">
             {summary.accuracyPercentage >= 90
-              ? 'Phenomenal Retrieval Session!'
+              ? t('gameSessionSummaryView.phenomenalRetrievalSession')
               : summary.accuracyPercentage >= 70
-              ? 'Solid Memory Consolidation!'
-              : 'Targeted Practice Complete!'}
+              ? t('gameSessionSummaryView.solidMemoryConsolidation')
+              : t('gameSessionSummaryView.targetedPracticeComplete')}
           </h2>
-          <p className="game-summary-hero__desc">
-            Practiced {summary.totalCards} concepts from <strong>{summary.examTitle}</strong> ({summary.subject}).
+          <p className="game-summary-hero__desc">{t('gameSessionSummaryView.practicedTotalcardsConceptsFrom', { totalCards: summary.totalCards }) + " "}<strong>{summary.examTitle}</strong> ({summary.subject}).
           </p>
 
           {/* Quick Metrics Bar */}
           <div className={`game-summary-stats-grid${isDemo ? ' game-summary-stats-grid--demo' : ''}`}>
             <div className="game-summary-stat-card">
-              <span className="game-summary-stat-val text-violet">{summary.accuracyPercentage}%</span>
-              <span className="game-summary-stat-lbl">Accuracy</span>
+              <span className="game-summary-stat-val text-violet">{t('gameSessionSummaryView.accuracypercentage', { accuracyPercentage: summary.accuracyPercentage })}</span>
+              <span className="game-summary-stat-lbl">{t('gameSessionSummaryView.accuracy')}</span>
               <ProgressBar value={summary.accuracyPercentage} height={4} variant={summary.accuracyPercentage >= 80 ? 'emerald' : 'violet'} />
             </div>
 
             {!isDemo && (
               <div className="game-summary-stat-card">
-                <span className="game-summary-stat-val text-amber">+{summary.totalXp} XP</span>
-                <span className="game-summary-stat-lbl">Quest Experience</span>
-                <span className="text-muted-tiny">Level {level}</span>
+                <span className="game-summary-stat-val text-amber">{t('gameSessionSummaryView.totalxpXp', { totalXp: summary.totalXp })}</span>
+                <span className="game-summary-stat-lbl">{t('gameSessionSummaryView.questExperience')}</span>
+                <span className="text-muted-tiny">{t('gameSessionSummaryView.levelLevel', { level })}</span>
               </div>
             )}
 
@@ -103,16 +103,15 @@ function SessionSummary({
               <span className="game-summary-stat-val text-emerald">
                 {summary.correctCount} / {summary.totalCards}
               </span>
-              <span className="game-summary-stat-lbl">Correct Answers</span>
+              <span className="game-summary-stat-lbl">{t('gameSessionSummaryView.correctAnswers')}</span>
               <span className="text-muted-tiny">
-                {summary.partialCount !== undefined && `${summary.partialCount} partial · `}{missedCount} missed
-              </span>
+                {summary.partialCount !== undefined && t('gameSessionSummaryView.partialcountPartial', { partialCount: summary.partialCount })}{t('gameSessionSummaryView.missedcountMissed', { missedCount })}</span>
             </div>
 
             <div className="game-summary-stat-card">
-              <span className="game-summary-stat-val">{durationSec}s</span>
-              <span className="game-summary-stat-lbl">Total Time</span>
-              <span className="text-muted-tiny">~{(durationSec / summary.totalCards).toFixed(1)}s / card</span>
+              <span className="game-summary-stat-val">{formatSeconds(durationSec, language)}</span>
+              <span className="game-summary-stat-lbl">{t('gameSessionSummaryView.totalTime')}</span>
+              <span className="text-muted-tiny">{t('gameSessionSummaryView.valueSCard', { value: new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(durationSec / summary.totalCards) })}</span>
             </div>
           </div>
 
@@ -127,7 +126,7 @@ function SessionSummary({
                 onClick={() => onReplayReview(reviewCards)}
               >
                 <RotateCcwIcon size={18} />
-                <span>Replay {reviewCards.length} to review</span>
+                <span>{t('gameSessionSummaryView.replayLengthToReview', { length: reviewCards.length })}</span>
               </button>
             )}
 
@@ -136,7 +135,7 @@ function SessionSummary({
               className={reviewCards.length ? 'btn btn--outline' : 'btn btn--primary btn--lg'}
               onClick={onStartNewSession}
             >
-              <span>{isDemo ? 'Restart Sample Deck' : 'Play Another Deck'}</span>
+              <span>{isDemo ? t('gameSessionSummaryView.restartSampleDeck') : t('gameSessionSummaryView.playAnotherDeck')}</span>
               <ArrowRightIcon size={18} />
             </button>
 
@@ -145,21 +144,21 @@ function SessionSummary({
               className="btn btn--ghost"
               onClick={onReturnToLobby}
             >
-              {isDemo ? 'Exit Demo' : 'Return to Arena Lobby'}
+              {isDemo ? t('gameSessionSummaryView.exitDemo') : t('gameSessionSummaryView.returnToArenaLobby')}
             </button>
           </div>
         </div>
       </Card>}
 
       {/* Embedded session memory coach. Its AI SDK code loads only with the session summary. */}
-      <Suspense fallback={<div className="ai-coach-loading" role="status">Loading session coach…</div>}>
+      <Suspense fallback={<div className="ai-coach-loading" role="status">{t('gameSessionSummaryView.loadingSessionCoach')}</div>}>
         <AiCoachPanel summary={summary} onPracticeChange={setPracticing} />
       </Suspense>
 
       {/* Detailed Card Breakdown List */}
       {!practicing && <Card
-        title="Card-by-Card Recall Breakdown"
-        subtitle="Review what was presented versus your submitted retrieval"
+        title={t('gameSessionSummaryView.cardByCardRecallBreakdown')}
+        subtitle={t('gameSessionSummaryView.reviewWhatWasPresentedVersusYour')}
         icon={<CheckCircleIcon size={20} />}
         variant="default"
         className="game-summary-breakdown-card"
@@ -205,11 +204,11 @@ function SessionSummary({
 
                   <div className="game-summary-attempt-item__badges">
                     {grade === 'correct' ? (
-                      <Badge variant="emerald" size="sm">Exact 100%</Badge>
+                      <Badge variant="emerald" size="sm">{t('gameSessionSummaryView.exact100')}</Badge>
                     ) : grade === 'partial' ? (
-                      <Badge variant="amber" size="sm">Partial{'grade' in evalRes ? ' (50% credit)' : ''}</Badge>
+                      <Badge variant="amber" size="sm">{t('gameSessionSummaryView.partial')}{'grade' in evalRes ? t('gameSessionSummaryView.50Credit') : ''}</Badge>
                     ) : (
-                      <Badge variant="rose" size="sm">Missed</Badge>
+                      <Badge variant="rose" size="sm">{t('gameSessionSummaryView.missed')}</Badge>
                     )}
                     <span className="game-summary-attempt-item__expand-arrow">
                       {isExpanded ? <ChevronUpIcon size={16} /> : <ChevronDownIcon size={16} />}
@@ -221,21 +220,21 @@ function SessionSummary({
                   <div className="game-summary-attempt-item__body">
                     <div className="game-summary-attempt-detail-grid">
                       <div>
-                        <span className="text-muted-label">Target Answer:</span>
+                        <span className="text-muted-label">{t('gameSessionSummaryView.targetAnswer')}</span>
                         <p className="text-emerald font-semibold">{attempt.expectedTerm}</p>
                       </div>
 
                       <div>
-                        <span className="text-muted-label">Your Retrieval ({attempt.mode === 'code' ? 'Typed' : 'Spoken'}):</span>
+                        <span className="text-muted-label">{t('gameSessionSummaryView.yourRetrieval')}{attempt.mode === 'code' ? t('gameSessionSummaryView.typed') : t('gameSessionSummaryView.spoken')}):</span>
                         <p className={grade === 'correct' ? 'text-emerald' : grade === 'partial' ? 'text-amber' : 'text-rose'}>
-                          {attempt.userResponse || <em className="text-muted">(Blank attempt)</em>}
+                          {attempt.userResponse || <em className="text-muted">{t('gameSessionSummaryView.blankAttempt')}</em>}
                         </p>
                       </div>
                     </div>
 
                     {grade !== 'correct' && evalRes.diffSegments.length > 0 && (
                       <div className="game-summary-attempt-diff">
-                        <span className="text-muted-label">Precision Analysis:</span>
+                        <span className="text-muted-label">{t('gameSessionSummaryView.precisionAnalysis')}</span>
                         <div className="game-diff-chips">
                           {evalRes.diffSegments.map((segment, segIdx) => (
                             <span
@@ -251,8 +250,7 @@ function SessionSummary({
 
                     <div className="game-summary-attempt-feedback">
                       <span className="text-muted-tiny">{evalRes.feedbackMessage}</span>
-                      <span className="text-muted-tiny">
-                        • Time: {(attempt.timeSpentMs / 1000).toFixed(1)}s{!isDemo && ` • XP: +${evalRes.xpAwarded}`}
+                      <span className="text-muted-tiny">{t('gameSessionSummaryView.timeValueS', { value: new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(attempt.timeSpentMs / 1000) })}{!isDemo && t('gameSessionSummaryView.xpXpawarded', { xpAwarded: evalRes.xpAwarded })}
                       </span>
                     </div>
                   </div>

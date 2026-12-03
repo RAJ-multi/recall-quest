@@ -237,7 +237,7 @@ ul, ol {
   * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -245,6 +245,16 @@ ul, ol {
 [data-reduced-motion='true'] * {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  transition: none !important;
   scroll-behavior: auto !important;
+}
+
+:root[dir='rtl'] {
+  --offscreen-start: 100%;
+  --offscreen-end: -100%;
+  --toggle-shift: -20px;
+}
+
+:root[dir='rtl'] .directional-icon {
+  scale: -1 1;
 }

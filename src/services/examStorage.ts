@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+import { translateMessage } from '../i18n/translateMessage.ts';
 import type {
   ExamItem,
   ExamFormData,
@@ -36,7 +38,8 @@ export interface LoadStoredExamsResult {
 export function calculateCountdown(
   examDate: string,
   examTime?: string,
-  nowInput?: Date
+  nowInput?: Date,
+  t?: TFunction
 ): ExamCountdown {
   if (!examDate || typeof examDate !== 'string') {
     return {
@@ -45,7 +48,7 @@ export function calculateCountdown(
       minutes: 0,
       isPast: false,
       isToday: false,
-      label: 'No date set',
+      label: t ? translateMessage(t, 'No date set') : 'No date set',
       urgency: 'normal',
     };
   }
@@ -59,7 +62,7 @@ export function calculateCountdown(
       minutes: 0,
       isPast: false,
       isToday: false,
-      label: 'Invalid date',
+      label: t ? translateMessage(t, 'Invalid date') : 'Invalid date',
       urgency: 'normal',
     };
   }
@@ -80,7 +83,7 @@ export function calculateCountdown(
       minutes: 0,
       isPast: true,
       isToday: false,
-      label: 'Exam concluded',
+      label: t ? translateMessage(t, 'Exam concluded') : 'Exam concluded',
       urgency: 'past',
     };
   }
@@ -94,7 +97,7 @@ export function calculateCountdown(
         minutes: Math.max(0, Math.floor(diffMs / (1000 * 60))),
         isPast: false,
         isToday: true,
-        label: 'Exam today',
+        label: t ? translateMessage(t, 'Exam today') : 'Exam today',
         urgency: 'urgent',
       };
     }
@@ -107,7 +110,9 @@ export function calculateCountdown(
         minutes: minutesLeft,
         isPast: false,
         isToday: true,
-        label: minutesLeft <= 1 ? 'Exam today (<1m left)' : `Exam today (${minutesLeft}m left)`,
+        label: minutesLeft <= 1
+          ? (t ? translateMessage(t, 'Exam today (<1m left)') : 'Exam today (<1m left)')
+          : (t ? t('countdown.examMinutesLeft', { count: minutesLeft }) : `Exam today (${minutesLeft}m left)`),
         urgency: 'urgent',
       };
     }
@@ -119,7 +124,7 @@ export function calculateCountdown(
       minutes: Math.floor(diffMs / (1000 * 60)),
       isPast: false,
       isToday: true,
-      label: `Exam today (${hoursLeft}h left)`,
+      label: t ? t('countdown.examHoursLeft', { count: hoursLeft }) : `Exam today (${hoursLeft}h left)`,
       urgency: 'urgent',
     };
   }
@@ -131,7 +136,7 @@ export function calculateCountdown(
       minutes: 0,
       isPast: false,
       isToday: false,
-      label: 'Tomorrow',
+      label: t ? translateMessage(t, 'Tomorrow') : 'Tomorrow',
       urgency: 'urgent',
     };
   }
@@ -149,7 +154,7 @@ export function calculateCountdown(
     minutes: 0,
     isPast: false,
     isToday: false,
-    label: `${calendarDayDiff} days left`,
+    label: t ? t('countdown.daysLeft', { count: calendarDayDiff }) : `${calendarDayDiff} days left`,
     urgency,
   };
 }

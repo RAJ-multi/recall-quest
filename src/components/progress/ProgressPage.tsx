@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState, useMemo } from 'react';
 import type { NavTabId } from '../layout/Sidebar.tsx';
 import type { ExamItem } from '../../types/exam.ts';
@@ -44,6 +45,7 @@ export function ProgressPage({
   onPracticeTopic,
   onStartSrsReview,
 }: ProgressPageProps) {
+  const { t } = useI18n();
   const [subTab, setSubTab] = useState<SubTabId>('overview');
   const [sessionHistoryResult, setSessionHistoryResult] = useState(() => loadSessionHistory());
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
@@ -83,13 +85,9 @@ export function ProgressPage({
       {/* Header & Meta */}
       <div className="progress-page-header">
         <div className="progress-page-header__meta">
-          <Badge variant="violet" icon={<BarChartIcon size={14} />}>
-            Milestone 4 Active
-          </Badge>
-          <h1 className="progress-page-header__title">Progress & Mastery Analytics</h1>
-          <p className="progress-page-header__subtitle">
-            Authentic, session-derived retention metrics. Tracks 3-tier concept consolidation, calendar study streaks, and real memory friction points.
-          </p>
+          <Badge variant="violet" icon={<BarChartIcon size={14} />}>{t('progressPage.milestone4Active')}</Badge>
+          <h1 className="progress-page-header__title">{t('progressPage.progressMasteryAnalytics')}</h1>
+          <p className="progress-page-header__subtitle">{t('progressPage.authenticSessionDerivedRetentionMetricsTracks')}</p>
         </div>
 
         {sessions.length > 0 && (
@@ -100,14 +98,14 @@ export function ProgressPage({
               onClick={() => setIsResetConfirmOpen(true)}
             >
               <RotateCcwIcon size={14} />
-              <span>Reset Analytics Data</span>
+              <span>{t('progressPage.resetAnalyticsData')}</span>
             </button>
           </div>
         )}
       </div>
 
       {/* Sub-Navigation Tabs */}
-      <div className="progress-subtabs" role="tablist" aria-label="Analytics Sections">
+      <div className="progress-subtabs" role="tablist" aria-label={t('progressPage.analyticsSections')}>
         <button
           type="button"
           role="tab"
@@ -116,7 +114,7 @@ export function ProgressPage({
           onClick={() => setSubTab('overview')}
         >
           <BarChartIcon size={16} />
-          <span>Overview</span>
+          <span>{t('progressPage.overview')}</span>
         </button>
 
         <button
@@ -127,7 +125,7 @@ export function ProgressPage({
           onClick={() => setSubTab('spaced-review')}
         >
           <ClockIcon size={16} />
-          <span>Spaced Review ({srsSummary.dueTodayCount + srsSummary.overdueCount} due)</span>
+          <span>{t('progressPage.spacedReviewValueDue', { value: srsSummary.dueTodayCount + srsSummary.overdueCount })}</span>
         </button>
 
         <button
@@ -138,7 +136,7 @@ export function ProgressPage({
           onClick={() => setSubTab('exams')}
         >
           <BookOpenIcon size={16} />
-          <span>Exam Breakdown ({exams.length})</span>
+          <span>{t('progressPage.examBreakdownLength', { length: exams.length })}</span>
         </button>
 
         <button
@@ -149,7 +147,7 @@ export function ProgressPage({
           onClick={() => setSubTab('weak-topics')}
         >
           <AlertTriangleIcon size={16} />
-          <span>Weak Topics ({summary.weakTopics.length})</span>
+          <span>{t('progressPage.weakTopicsLength', { length: summary.weakTopics.length })}</span>
         </button>
 
         <button
@@ -160,7 +158,7 @@ export function ProgressPage({
           onClick={() => setSubTab('history')}
         >
           <HistoryIcon size={16} />
-          <span>Session Log ({sessions.length})</span>
+          <span>{t('progressPage.sessionLogLength', { length: sessions.length })}</span>
         </button>
       </div>
 
@@ -172,11 +170,8 @@ export function ProgressPage({
               <GamesIcon size={32} />
             </div>
             <div className="progress-zero-card__text">
-              <h3>No Recall Sessions Recorded Yet</h3>
-              <p>
-                Recall Quest calculates mastery strictly from authentic recall attempts in the Arena.
-                No fake statistics or artificial numbers are displayed. Launch your first Code Recall or Voice Recall session to unlock real-time analytics!
-              </p>
+              <h3>{t('progressPage.noRecallSessionsRecordedYet')}</h3>
+              <p>{t('progressPage.recallQuestCalculatesMasteryStrictlyFrom')}</p>
             </div>
             <button
               type="button"
@@ -184,7 +179,7 @@ export function ProgressPage({
               onClick={() => onSelectTab('games')}
             >
               <GamesIcon size={18} />
-              <span>Launch First Recall Session</span>
+              <span>{t('progressPage.launchFirstRecallSession')}</span>
               <ArrowRightIcon size={16} />
             </button>
           </div>
@@ -266,10 +261,10 @@ export function ProgressPage({
       {/* Reset Confirmation Modal */}
       <ConfirmModal
         isOpen={isResetConfirmOpen}
-        title="Reset Analytics Data"
-        description="Are you sure you want to clear your local completed recall session history? This will reset all mastery records, streaks, and analytics back to zero. Your exam and syllabus data will NOT be affected."
-        confirmLabel="Reset All Analytics"
-        cancelLabel="Cancel"
+        title={t('progressPage.resetAnalyticsData')}
+        description={t('progressPage.areYouSureYouWantTo')}
+        confirmLabel={t('progressPage.resetAllAnalytics')}
+        cancelLabel={t('progressPage.cancel')}
         variant="danger"
         onConfirm={handleClearHistory}
         onClose={() => setIsResetConfirmOpen(false)}

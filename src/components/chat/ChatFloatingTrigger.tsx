@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { SparklesIcon, BrainIcon, CloseIcon } from '../common/Icons.tsx';
 
 interface ChatFloatingTriggerProps {
@@ -11,13 +12,14 @@ export function ChatFloatingTrigger({
   onToggle,
   dueCardsCount = 0,
 }: ChatFloatingTriggerProps) {
+  const { t } = useI18n();
   return (
     <div className="chat-floating-wrap">
       <button
         type="button"
         className={`chat-floating-btn ${isOpen ? 'chat-floating-btn--active' : ''}`}
         onClick={onToggle}
-        aria-label={isOpen ? 'Close Study Assistant' : 'Open Study Assistant'}
+        aria-label={isOpen ? t('chatFloatingTrigger.closeStudyAssistant') : t('chatFloatingTrigger.openStudyAssistant')}
         aria-expanded={isOpen}
       >
         {isOpen ? (
@@ -28,7 +30,7 @@ export function ChatFloatingTrigger({
             {dueCardsCount > 0 && (
               <span
                 className="chat-floating-badge"
-                title={`${dueCardsCount} concepts due for recall`}
+                title={t('chatFloatingTrigger.duecardscountConceptsDueForRecall', { dueCardsCount })}
               >
                 {dueCardsCount > 99 ? '99+' : dueCardsCount}
               </span>
@@ -40,7 +42,7 @@ export function ChatFloatingTrigger({
       {!isOpen && (
         <div className="chat-floating-tooltip">
           <SparklesIcon size={14} className="text-violet" />
-          <span>Study Assistant</span>
+          <span>{t('chatFloatingTrigger.studyAssistant')}</span>
         </div>
       )}
     </div>

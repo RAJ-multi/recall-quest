@@ -1,3 +1,5 @@
+import { translateMessage } from '../../i18n/translateMessage.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState, useRef } from 'react';
 import type { FormEvent } from 'react';
 import type { ExamItem, ExamFormData, PriorityLevel } from '../../types/exam.ts';
@@ -19,6 +21,7 @@ interface ExamFormInnerProps {
 }
 
 function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
+  const { t } = useI18n();
   const [title, setTitle] = useState(() => examToEdit?.title ?? '');
   const [subject, setSubject] = useState(() => examToEdit?.subject ?? '');
   const [examDate, setExamDate] = useState(() => examToEdit?.examDate ?? addDaysLocalDate(7));
@@ -103,37 +106,36 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
       <div className="modal-header">
         <div>
           <h2 id="exam-modal-title" className="modal-title">
-            {examToEdit ? 'Edit Examination' : 'Schedule New Examination'}
+            {examToEdit ? t('examFormModal.editExamination') : t('examFormModal.scheduleNewExamination')}
           </h2>
           <p id="exam-modal-desc" className="modal-subtitle">
             {examToEdit
-              ? 'Update examination date, course code or revision priority'
-              : 'Define your examination milestone to activate automated countdowns and syllabus tracking'}
+              ? t('examFormModal.updateExaminationDateCourseCodeOr')
+              : t('examFormModal.defineYourExaminationMilestoneToActivate')}
           </p>
         </div>
         <button
           type="button"
           className="modal-close-btn"
           onClick={onClose}
-          aria-label="Close dialog"
+          aria-label={t('examFormModal.closeDialog')}
         >
           <CloseIcon size={20} />
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="modal-form" noValidate>
-        {submitError && <p className="form-error-msg" role="alert">{submitError}</p>}
+        {submitError && <p className="form-error-msg" role="alert">{translateMessage(t, submitError)}</p>}
         {/* Exam Title */}
         <div className="form-group">
-          <label htmlFor="exam-title-input" className="form-label">
-            Examination Title <span className="form-required">*</span>
+          <label htmlFor="exam-title-input" className="form-label">{t('examFormModal.examinationTitle') + " "}<span className="form-required">*</span>
           </label>
           <input
             id="exam-title-input"
             ref={titleInputRef}
             type="text"
             className={`form-input ${errors.title ? 'form-input--error' : ''}`}
-            placeholder="e.g., Cognitive Systems & Memory Final"
+            placeholder={t('examFormModal.eGCognitiveSystemsMemoryFinal')}
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);
@@ -144,7 +146,7 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
           />
           {errors.title && (
             <span id="exam-title-error" className="form-error-msg" role="alert">
-              {errors.title}
+              {translateMessage(t, errors.title)}
             </span>
           )}
         </div>
@@ -152,14 +154,13 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
         {/* Subject & Priority Grid */}
         <div className="form-grid-2">
           <div className="form-group">
-            <label htmlFor="exam-subject-input" className="form-label">
-              Subject / Course Code <span className="form-required">*</span>
+            <label htmlFor="exam-subject-input" className="form-label">{t('examFormModal.subjectCourseCode') + " "}<span className="form-required">*</span>
             </label>
             <input
               id="exam-subject-input"
               type="text"
               className={`form-input ${errors.subject ? 'form-input--error' : ''}`}
-              placeholder="e.g., NEURO-402"
+              placeholder={t('examFormModal.eGNeuro402')}
               value={subject}
               onChange={(e) => {
                 setSubject(e.target.value);
@@ -170,14 +171,13 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
             />
             {errors.subject && (
               <span id="exam-subject-error" className="form-error-msg" role="alert">
-                {errors.subject}
+                {translateMessage(t, errors.subject)}
               </span>
             )}
           </div>
 
           <div className="form-group">
-            <label htmlFor="exam-priority-select" className="form-label">
-              Study Priority <span className="form-required">*</span>
+            <label htmlFor="exam-priority-select" className="form-label">{t('examFormModal.studyPriority') + " "}<span className="form-required">*</span>
             </label>
             <select
               id="exam-priority-select"
@@ -185,9 +185,9 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
               value={priority}
               onChange={(e) => setPriority(e.target.value as PriorityLevel)}
             >
-              <option value="high">High Priority (Urgent Focus)</option>
-              <option value="medium">Medium Priority (Standard Pace)</option>
-              <option value="normal">Normal (Secondary Goal)</option>
+              <option value="high">{t('examFormModal.highPriorityUrgentFocus')}</option>
+              <option value="medium">{t('examFormModal.mediumPriorityStandardPace')}</option>
+              <option value="normal">{t('examFormModal.normalSecondaryGoal')}</option>
             </select>
           </div>
         </div>
@@ -197,7 +197,7 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
           <div className="form-group">
             <label htmlFor="exam-date-input" className="form-label">
               <CalendarIcon size={14} />
-              <span>Examination Date</span> <span className="form-required">*</span>
+              <span>{t('examFormModal.examinationDate')}</span> <span className="form-required">*</span>
             </label>
             <input
               id="exam-date-input"
@@ -213,7 +213,7 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
             />
             {errors.examDate && (
               <span id="exam-date-error" className="form-error-msg" role="alert">
-                {errors.examDate}
+                {translateMessage(t, errors.examDate)}
               </span>
             )}
           </div>
@@ -221,7 +221,7 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
           <div className="form-group">
             <label htmlFor="exam-time-input" className="form-label">
               <ClockIcon size={14} />
-              <span>Optional Exam Time (24h)</span>
+              <span>{t('examFormModal.optionalExamTime24h')}</span>
             </label>
             <input
               id="exam-time-input"
@@ -237,7 +237,7 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
             />
             {errors.examTime && (
               <span id="exam-time-error" className="form-error-msg" role="alert">
-                {errors.examTime}
+                {translateMessage(t, errors.examTime)}
               </span>
             )}
           </div>
@@ -248,14 +248,12 @@ function ExamFormInner({ examToEdit, onClose, onSubmit }: ExamFormInnerProps) {
             type="button"
             className="btn btn--outline"
             onClick={onClose}
-          >
-            Cancel
-          </button>
+          >{t('examFormModal.cancel')}</button>
           <button
             type="submit"
             className="btn btn--primary"
           >
-            {examToEdit ? 'Save Changes' : 'Create Examination'}
+            {examToEdit ? t('examFormModal.saveChanges') : t('examFormModal.createExamination')}
           </button>
         </div>
       </form>

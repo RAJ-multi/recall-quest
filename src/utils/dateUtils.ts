@@ -75,11 +75,11 @@ export function parseLocalDate(
  * Formats YYYY-MM-DD into readable local date e.g. "Nov 20, 2026".
  * Immune to negative/positive UTC offsets.
  */
-export function formatExamDate(dateStr: string): string {
+export function formatExamDate(dateStr: string, language = 'en'): string {
   if (!dateStr) return '';
   const date = parseLocalDate(dateStr);
   if (!date) return dateStr;
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString(language, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',

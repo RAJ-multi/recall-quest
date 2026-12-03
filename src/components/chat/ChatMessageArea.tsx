@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useEffect, useRef } from 'react';
 import type { ChatMessage, ChatActionSuggestion } from '../../types/chat.ts';
 import { ChatMessageItem } from './ChatMessageItem.tsx';
@@ -14,6 +15,7 @@ export function ChatMessageArea({
   isThinking,
   onActionClick,
 }: ChatMessageAreaProps) {
+  const { t } = useI18n();
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -27,11 +29,8 @@ export function ChatMessageArea({
           <div className="chat-message-area__empty-icon">
             <BrainIcon size={36} />
           </div>
-          <h3>Study Assistant</h3>
-          <p>
-            Ask about upcoming exam countdowns, spaced repetition review queues,
-            cognitive mnemonic techniques, or weak topic analysis.
-          </p>
+          <h3>{t('chatMessageArea.studyAssistant')}</h3>
+          <p>{t('chatMessageArea.askAboutUpcomingExamCountdownsSpaced')}</p>
         </div>
       ) : (
         messages.map((msg) => (
@@ -54,7 +53,7 @@ export function ChatMessageArea({
               <span />
               <span />
             </div>
-            <span className="chat-typing-label">Analyzing learning patterns...</span>
+            <span className="chat-typing-label">{t('chatMessageArea.analyzingLearningPatterns')}</span>
           </div>
         </div>
       )}

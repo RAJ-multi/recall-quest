@@ -1,3 +1,5 @@
+import { useI18n } from '../../i18n/useI18n.ts';
+import { translateMessage } from '../../i18n/translateMessage.ts';
 import type { OverallAnalyticsSummary } from '../../types/analytics.ts';
 import { Card } from '../common/Card.tsx';
 import { Badge } from '../common/Badge.tsx';
@@ -8,16 +10,17 @@ interface PerformanceTrendCardProps {
 }
 
 export function PerformanceTrendCard({ summary }: PerformanceTrendCardProps) {
+  const { t } = useI18n();
   const isZeroState = summary.trendPoints.length === 0;
 
   return (
     <Card
-      title="Retrieval Accuracy Progression"
-      subtitle="Session-by-session precision trajectory over time"
+      title={t('performanceTrendCard.retrievalAccuracyProgression')}
+      subtitle={t('performanceTrendCard.sessionBySessionPrecisionTrajectoryOver')}
       icon={<TrendingUpIcon size={20} />}
       headerAction={
         <Badge variant="violet" icon={<TrendingUpIcon size={12} />}>
-          {summary.accuracyDelta}
+          {translateMessage(t, summary.accuracyDelta)}
         </Badge>
       }
       variant="default"
@@ -25,7 +28,7 @@ export function PerformanceTrendCard({ summary }: PerformanceTrendCardProps) {
     >
       {isZeroState ? (
         <div className="analytics-empty-inline">
-          <p>No session data recorded yet. Complete sessions in Code or Voice Recall to map your trajectory.</p>
+          <p>{t('performanceTrendCard.noSessionDataRecordedYetComplete')}</p>
         </div>
       ) : (
         <div className="performance-trend-content">
@@ -46,17 +49,17 @@ export function PerformanceTrendCard({ summary }: PerformanceTrendCardProps) {
                           : 'performance-trend-bar-fill--low'
                       }`}
                       style={{ height: `${point.accuracyPercentage}%` }}
-                      title={`Session #${point.sessionIndex} (${point.subject}): ${point.accuracyPercentage}% accuracy`}
+                      title={t('performanceTrendCard.sessionSessionindexSubjectAccuracypercentageAccuracy', { sessionIndex: point.sessionIndex, subject: point.subject, accuracyPercentage: point.accuracyPercentage })}
                     />
                   </div>
-                  <span className="performance-trend-bar-pct">{point.accuracyPercentage}%</span>
+                  <span className="performance-trend-bar-pct">{t('performanceTrendCard.accuracypercentage', { accuracyPercentage: point.accuracyPercentage })}</span>
                   <div className="performance-trend-bar-mode">
                     {point.mode === 'code' ? (
-                      <span title="Code Recall">
+                      <span title={t('performanceTrendCard.codeRecall')}>
                         <KeyboardIcon size={12} />
                       </span>
                     ) : (
-                      <span title="Voice Recall">
+                      <span title={t('performanceTrendCard.voiceRecall')}>
                         <VolumeIcon size={12} />
                       </span>
                     )}
@@ -70,15 +73,15 @@ export function PerformanceTrendCard({ summary }: PerformanceTrendCardProps) {
           <div className="performance-trend-legend">
             <div className="performance-trend-legend__item">
               <span className="legend-dot legend-dot--emerald" />
-              <span>High Precision (&ge; 80%)</span>
+              <span>{t('performanceTrendCard.highPrecision80')}</span>
             </div>
             <div className="performance-trend-legend__item">
               <span className="legend-dot legend-dot--amber" />
-              <span>Developing (65–79%)</span>
+              <span>{t('performanceTrendCard.developing6579')}</span>
             </div>
             <div className="performance-trend-legend__item">
               <span className="legend-dot legend-dot--rose" />
-              <span>Friction (&lt; 65%)</span>
+              <span>{t('performanceTrendCard.friction65')}</span>
             </div>
           </div>
         </div>

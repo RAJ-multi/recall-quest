@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState, useMemo } from 'react';
 import type { ConceptScheduleRecord } from '../../types/srs.ts';
 import { Card } from '../common/Card.tsx';
@@ -10,7 +11,7 @@ import {
   CheckCircleIcon,
   ZapIcon,
 } from '../common/Icons.tsx';
-import { getTodayLocalDateString } from '../../utils/dateUtils.ts';
+import { formatExamDate, getTodayLocalDateString } from '../../utils/dateUtils.ts';
 import { calculateLocalDayDiff } from '../../services/srsScheduler.ts';
 
 interface UpcomingScheduleViewProps {
@@ -21,6 +22,7 @@ interface UpcomingScheduleViewProps {
 type StatusFilter = 'all' | 'overdue' | 'due_today' | 'upcoming';
 
 export function UpcomingScheduleView({ records, onReviewConcept }: UpcomingScheduleViewProps) {
+  const { t, language } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const todayStr = useMemo(() => getTodayLocalDateString(), []);
@@ -54,13 +56,13 @@ export function UpcomingScheduleView({ records, onReviewConcept }: UpcomingSched
   if (records.length === 0) {
     return (
       <Card
-        title="Spaced Repetition Schedule"
-        subtitle="Individual concept review timeline"
+        title={t('upcomingScheduleView.spacedRepetitionSchedule')}
+        subtitle={t('upcomingScheduleView.individualConceptReviewTimeline')}
         icon={<CalendarCheckIcon size={20} />}
         variant="default"
       >
         <div className="analytics-empty-inline">
-          <p>No concepts currently tracked in Spaced Repetition. Complete your first recall session in the Arena to initialize the schedule!</p>
+          <p>{t('upcomingScheduleView.noConceptsCurrentlyTrackedInSpaced')}</p>
         </div>
       </Card>
     );
@@ -68,8 +70,8 @@ export function UpcomingScheduleView({ records, onReviewConcept }: UpcomingSched
 
   return (
     <Card
-      title="Spaced Repetition Schedule"
-      subtitle="Transparent SM-2 intervals and upcoming review dates for all tracked concepts"
+      title={t('upcomingScheduleView.spacedRepetitionSchedule')}
+      subtitle={t('upcomingScheduleView.transparentSm2IntervalsAndUpcoming')}
       icon={<CalendarCheckIcon size={20} />}
       headerAction={
         <div className="srs-schedule-filter-group">
@@ -77,7 +79,7 @@ export function UpcomingScheduleView({ records, onReviewConcept }: UpcomingSched
             <SearchIcon size={14} />
             <input
               type="text"
-              placeholder="Search concepts or subjects..."
+              placeholder={t('upcomingScheduleView.searchConceptsOrSubjects')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="srs-schedule-search-input"
@@ -95,40 +97,32 @@ export function UpcomingScheduleView({ records, onReviewConcept }: UpcomingSched
             type="button"
             className={`session-filter-pill ${statusFilter === 'all' ? 'session-filter-pill--active' : ''}`}
             onClick={() => setStatusFilter('all')}
-          >
-            All Tracked ({records.length})
-          </button>
+          >{t('upcomingScheduleView.allTrackedLength', { length: records.length })}</button>
           <button
             type="button"
             className={`session-filter-pill ${statusFilter === 'overdue' ? 'session-filter-pill--active' : ''}`}
             onClick={() => setStatusFilter('overdue')}
-          >
-            Overdue
-          </button>
+          >{t('upcomingScheduleView.overdue')}</button>
           <button
             type="button"
             className={`session-filter-pill ${statusFilter === 'due_today' ? 'session-filter-pill--active' : ''}`}
             onClick={() => setStatusFilter('due_today')}
-          >
-            Due Today
-          </button>
+          >{t('upcomingScheduleView.dueToday')}</button>
           <button
             type="button"
             className={`session-filter-pill ${statusFilter === 'upcoming' ? 'session-filter-pill--active' : ''}`}
             onClick={() => setStatusFilter('upcoming')}
-          >
-            Future Reviews
-          </button>
+          >{t('upcomingScheduleView.futureReviews')}</button>
         </div>
 
         {/* Schedule Table */}
         <div className="srs-schedule-table-wrap">
           <div className="srs-schedule-table-header">
-            <span>Target Concept</span>
-            <span>Course & Topic</span>
-            <span>Interval & Ease</span>
-            <span>Next Review</span>
-            <span>Action</span>
+            <span>{t('upcomingScheduleView.targetConcept')}</span>
+            <span>{t('upcomingScheduleView.courseTopic')}</span>
+            <span>{t('upcomingScheduleView.intervalEase')}</span>
+            <span>{t('upcomingScheduleView.nextReview')}</span>
+            <span>{t('upcomingScheduleView.action')}</span>
           </div>
 
           <div className="srs-schedule-table-body">
@@ -138,22 +132,16 @@ export function UpcomingScheduleView({ records, onReviewConcept }: UpcomingSched
               const isToday = dayDiff === 0;
 
               let statusBadge = (
-                <Badge variant="neutral" size="sm">
-                  In {dayDiff} days
-                </Badge>
+                <Badge variant="neutral" size="sm">{t('upcomingScheduleView.inDaydiffDays', { dayDiff })}</Badge>
               );
 
               if (isOverdue) {
                 statusBadge = (
-                  <Badge variant="rose" size="sm" icon={<AlertTriangleIcon size={10} />}>
-                    Overdue by {Math.abs(dayDiff)}d
-                  </Badge>
+                  <Badge variant="rose" size="sm" icon={<AlertTriangleIcon size={10} />}>{t('upcomingScheduleView.overdueByValueD', { value: Math.abs(dayDiff) })}</Badge>
                 );
               } else if (isToday) {
                 statusBadge = (
-                  <Badge variant="amber" size="sm" icon={<ClockIcon size={10} />}>
-                    Due Today
-                  </Badge>
+                  <Badge variant="amber" size="sm" icon={<ClockIcon size={10} />}>{t('upcomingScheduleView.dueToday')}</Badge>
                 );
               }
 
@@ -164,18 +152,15 @@ export function UpcomingScheduleView({ records, onReviewConcept }: UpcomingSched
                     <div className="srs-schedule-state-tag">
                       {r.state === 'review' && (
                         <span className="srs-state-chip srs-state-chip--review">
-                          <CheckCircleIcon size={10} /> Review ({r.repetitionNumber} reps)
-                        </span>
+                          <CheckCircleIcon size={10} />{" " + t('upcomingScheduleView.reviewRepetitionnumberReps', { repetitionNumber: r.repetitionNumber })}</span>
                       )}
                       {r.state === 'learning' && (
                         <span className="srs-state-chip srs-state-chip--learning">
-                          <ZapIcon size={10} /> Learning
-                        </span>
+                          <ZapIcon size={10} />{" " + t('upcomingScheduleView.learning')}</span>
                       )}
                       {r.state === 'relearning' && (
                         <span className="srs-state-chip srs-state-chip--relearning">
-                          <AlertTriangleIcon size={10} /> Relearning ({r.lapseCount} lapses)
-                        </span>
+                          <AlertTriangleIcon size={10} />{" " + t('upcomingScheduleView.relearningLapsecountLapses', { lapseCount: r.lapseCount })}</span>
                       )}
                     </div>
                   </div>
@@ -187,16 +172,14 @@ export function UpcomingScheduleView({ records, onReviewConcept }: UpcomingSched
 
                   <div className="srs-schedule-metrics-col">
                     <span className="srs-schedule-interval">
-                      <strong>{r.intervalDays}</strong> {r.intervalDays === 1 ? 'day' : 'days'}
+                      {new Intl.NumberFormat(language, { style: 'unit', unit: 'day' }).format(r.intervalDays)}
                     </span>
-                    <span className="srs-schedule-ease text-muted-tiny">
-                      Ease: {r.easeFactor.toFixed(2)}x
-                    </span>
+                    <span className="srs-schedule-ease text-muted-tiny">{t('upcomingScheduleView.easeValueX', { value: new Intl.NumberFormat(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(r.easeFactor) })}</span>
                   </div>
 
                   <div className="srs-schedule-date-col">
                     {statusBadge}
-                    <span className="srs-schedule-date-str text-muted-tiny">{r.nextReviewDate}</span>
+                    <span className="srs-schedule-date-str text-muted-tiny">{formatExamDate(r.nextReviewDate, language)}</span>
                   </div>
 
                   <div className="srs-schedule-action-col">
@@ -205,9 +188,7 @@ export function UpcomingScheduleView({ records, onReviewConcept }: UpcomingSched
                         type="button"
                         className="btn btn--outline btn--sm"
                         onClick={() => onReviewConcept(r.examId, r.topicId)}
-                      >
-                        Review
-                      </button>
+                      >{t('upcomingScheduleView.review')}</button>
                     )}
                   </div>
                 </div>

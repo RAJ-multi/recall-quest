@@ -2,12 +2,24 @@ import type { AppSettings, AppTheme, AccentColor, LayoutDensity } from '../types
 import { DEFAULT_APP_SETTINGS } from '../types/settings.ts';
 import type { GameMode } from '../types/game.ts';
 import { storageNamespace } from './storageNamespace.ts';
+import { isLanguage } from '../i18n/languages.ts';
+import type { Language } from '../i18n/languages.ts';
 
 export const SETTINGS_STORAGE_KEY = 'recall_quest_settings_v1';
 export const SETTINGS_CORRUPTED_BACKUP_KEY_PREFIX = 'recall_quest_settings_corrupted_backup_';
 
 export function getEffectiveSettingsKey(): string {
   return storageNamespace.resolveKey(SETTINGS_STORAGE_KEY);
+}
+
+export function loadLanguagePreference(): Language {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(getEffectiveSettingsKey()) ?? 'null');
+    if (isValidSettings(data) && isLanguage(data.language)) return data.language;
+  } catch {
+    // Loading the full settings record handles storage errors and recovery.
+  }
+  return DEFAULT_APP_SETTINGS.language;
 }
 
 export interface LoadSettingsResult {
@@ -125,9 +137,11 @@ export function loadAppSettings(): LoadSettingsResult {
 
     const settings: AppSettings = {
       version: 1,
+      language: isLanguage(parsed.language) ? parsed.language : DEFAULT_APP_SETTINGS.language,
       theme,
       accentColor,
       density,
+      liquidGlass: typeof parsed.liquidGlass === 'boolean' ? parsed.liquidGlass : DEFAULT_APP_SETTINGS.liquidGlass,
       defaultGameMode,
       defaultSprintDurationMinutes,
       dailyGoalMinutes,

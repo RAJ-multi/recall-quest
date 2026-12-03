@@ -1,3 +1,5 @@
+import { useI18n } from '../../i18n/useI18n.ts';
+import { translateMessage } from '../../i18n/translateMessage.ts';
 import type { OverallAnalyticsSummary } from '../../types/analytics.ts';
 import {
   TrophyIcon,
@@ -13,6 +15,7 @@ interface AnalyticsOverviewCardsProps {
 }
 
 export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps) {
+  const { t } = useI18n();
   const isZeroState = summary.totalCompletedSessions === 0;
 
   return (
@@ -20,7 +23,7 @@ export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps)
       {/* 1. Completed Sessions */}
       <div className="analytics-kpi-card">
         <div className="analytics-kpi-card__header">
-          <span className="analytics-kpi-card__label">Sessions Completed</span>
+          <span className="analytics-kpi-card__label">{t('analyticsOverviewCards.sessionsCompleted')}</span>
           <div className="analytics-kpi-card__icon-wrap analytics-kpi-card__icon-wrap--violet">
             <TrophyIcon size={18} />
           </div>
@@ -30,7 +33,7 @@ export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps)
             {summary.totalCompletedSessions}
           </span>
           <span className="analytics-kpi-card__subtext">
-            {isZeroState ? 'No sessions' : `${summary.weeklySessionsCount} this week`}
+            {isZeroState ? t('analyticsOverviewCards.noSessions') : t('analyticsOverviewCards.weeklysessionscountThisWeek', { weeklySessionsCount: summary.weeklySessionsCount })}
           </span>
         </div>
       </div>
@@ -38,7 +41,7 @@ export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps)
       {/* 2. Concepts Reviewed */}
       <div className="analytics-kpi-card">
         <div className="analytics-kpi-card__header">
-          <span className="analytics-kpi-card__label">Concepts Reviewed</span>
+          <span className="analytics-kpi-card__label">{t('analyticsOverviewCards.conceptsReviewed')}</span>
           <div className="analytics-kpi-card__icon-wrap analytics-kpi-card__icon-wrap--cyan">
             <BrainIcon size={18} />
           </div>
@@ -48,7 +51,7 @@ export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps)
             {summary.totalConceptsReviewed}
           </span>
           <span className="analytics-kpi-card__subtext">
-            {isZeroState ? '0 unique' : `${summary.uniqueConceptsEncountered} unique concepts`}
+            {isZeroState ? t('analyticsOverviewCards.0Unique') : t('analyticsOverviewCards.uniqueconceptsencounteredUniqueConcepts', { uniqueConceptsEncountered: summary.uniqueConceptsEncountered })}
           </span>
         </div>
       </div>
@@ -56,18 +59,18 @@ export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps)
       {/* 3. Overall Accuracy */}
       <div className="analytics-kpi-card">
         <div className="analytics-kpi-card__header">
-          <span className="analytics-kpi-card__label">Retrieval Accuracy</span>
+          <span className="analytics-kpi-card__label">{t('analyticsOverviewCards.retrievalAccuracy')}</span>
           <div className="analytics-kpi-card__icon-wrap analytics-kpi-card__icon-wrap--emerald">
             <TargetIcon size={18} />
           </div>
         </div>
         <div className="analytics-kpi-card__value-row">
           <span className="analytics-kpi-card__value text-emerald">
-            {isZeroState ? '—' : `${summary.overallAccuracyPercentage}%`}
+            {isZeroState ? '—' : t('analyticsOverviewCards.overallaccuracypercentage', { overallAccuracyPercentage: summary.overallAccuracyPercentage })}
           </span>
           <span className="analytics-kpi-card__subtext analytics-kpi-card__subtext--trend">
             <TrendingUpIcon size={12} />
-            <span>{summary.accuracyDelta}</span>
+            <span>{translateMessage(t, summary.accuracyDelta)}</span>
           </span>
         </div>
       </div>
@@ -75,7 +78,7 @@ export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps)
       {/* 4. Active Streak */}
       <div className="analytics-kpi-card">
         <div className="analytics-kpi-card__header">
-          <span className="analytics-kpi-card__label">Study Streak</span>
+          <span className="analytics-kpi-card__label">{t('analyticsOverviewCards.studyStreak')}</span>
           <div className="analytics-kpi-card__icon-wrap analytics-kpi-card__icon-wrap--amber">
             <FlameIcon size={18} />
           </div>
@@ -84,8 +87,7 @@ export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps)
           <span className="analytics-kpi-card__value text-amber">
             {summary.currentStreakDays} {summary.currentStreakDays === 1 ? 'day' : 'days'}
           </span>
-          <span className="analytics-kpi-card__subtext">
-            Best: {summary.bestStreakDays} {summary.bestStreakDays === 1 ? 'day' : 'days'}
+          <span className="analytics-kpi-card__subtext">{t('analyticsOverviewCards.bestBeststreakdays', { bestStreakDays: summary.bestStreakDays }) + " "}{summary.bestStreakDays === 1 ? 'day' : 'days'}
           </span>
         </div>
       </div>
@@ -93,7 +95,7 @@ export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps)
       {/* 5. Total Study Time */}
       <div className="analytics-kpi-card">
         <div className="analytics-kpi-card__header">
-          <span className="analytics-kpi-card__label">Total Practice Time</span>
+          <span className="analytics-kpi-card__label">{t('analyticsOverviewCards.totalPracticeTime')}</span>
           <div className="analytics-kpi-card__icon-wrap analytics-kpi-card__icon-wrap--neutral">
             <ClockIcon size={18} />
           </div>
@@ -102,9 +104,7 @@ export function AnalyticsOverviewCards({ summary }: AnalyticsOverviewCardsProps)
           <span className="analytics-kpi-card__value">
             {summary.formattedStudyTime}
           </span>
-          <span className="analytics-kpi-card__subtext">
-            Active retention focus
-          </span>
+          <span className="analytics-kpi-card__subtext">{t('analyticsOverviewCards.activeRetentionFocus')}</span>
         </div>
       </div>
     </div>

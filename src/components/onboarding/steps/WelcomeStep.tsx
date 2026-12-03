@@ -1,3 +1,4 @@
+import { useI18n } from '../../../i18n/useI18n.ts';
 import { LogoIcon, BrainIcon, TargetIcon, SparklesIcon, ArrowRightIcon } from '../../common/Icons.tsx';
 import { Badge } from '../../common/Badge.tsx';
 
@@ -8,6 +9,7 @@ interface WelcomeStepProps {
 }
 
 export function WelcomeStep({ userName, isGuest, onNext }: WelcomeStepProps) {
+  const { t } = useI18n();
   const greeting = userName && userName.trim().length > 0 ? `, ${userName.split(' ')[0]}` : '';
 
   return (
@@ -17,16 +19,12 @@ export function WelcomeStep({ userName, isGuest, onNext }: WelcomeStepProps) {
           <LogoIcon size={44} />
         </div>
         <Badge variant="violet" icon={<SparklesIcon size={13} />}>
-          {isGuest ? 'Offline Guest Workspace' : 'Personal Learning Engine'}
+          {isGuest ? t('welcomeStep.offlineGuestWorkspace') : t('welcomeStep.personalLearningEngine')}
         </Badge>
       </div>
 
-      <h1 className="onboarding-step__title">
-        Welcome to Recall Quest{greeting}
-      </h1>
-      <p className="onboarding-step__subtitle">
-        Master high-stakes exams through active retrieval, adaptive spaced repetition, and focused recall sprints. Let&apos;s tailor your workspace in under a minute.
-      </p>
+      <h1 className="onboarding-step__title">{t('welcomeStep.welcomeToRecallQuestGreeting', { greeting })}</h1>
+      <p className="onboarding-step__subtitle">{t('welcomeStep.masterHighStakesExamsThroughActive')}</p>
 
       <div className="onboarding-feature-grid">
         <div className="onboarding-feature-card">
@@ -34,8 +32,8 @@ export function WelcomeStep({ userName, isGuest, onNext }: WelcomeStepProps) {
             <BrainIcon size={20} />
           </div>
           <div>
-            <h3>Active Recall Arena</h3>
-            <p>Test your memory with typed or voice-driven retrieval sprints.</p>
+            <h3>{t('welcomeStep.activeRecallArena')}</h3>
+            <p>{t('welcomeStep.testYourMemoryWithTypedOr')}</p>
           </div>
         </div>
 
@@ -44,8 +42,8 @@ export function WelcomeStep({ userName, isGuest, onNext }: WelcomeStepProps) {
             <TargetIcon size={20} />
           </div>
           <div>
-            <h3>Spaced Repetition</h3>
-            <p>Review weak concepts right before forgetting curves drop.</p>
+            <h3>{t('welcomeStep.spacedRepetition')}</h3>
+            <p>{t('welcomeStep.reviewWeakConceptsRightBeforeForgetting')}</p>
           </div>
         </div>
 
@@ -54,15 +52,15 @@ export function WelcomeStep({ userName, isGuest, onNext }: WelcomeStepProps) {
             <SparklesIcon size={20} />
           </div>
           <div>
-            <h3>Study Assistant</h3>
-            <p>Get personalized guidance grounded in your real exam readiness.</p>
+            <h3>{t('welcomeStep.studyAssistant')}</h3>
+            <p>{t('welcomeStep.getPersonalizedGuidanceGroundedInYour')}</p>
           </div>
         </div>
       </div>
 
       <div className="onboarding-step__actions onboarding-step__actions--end">
         <button type="button" className="btn btn--primary onboarding-btn-lg" onClick={onNext}>
-          <span>Get Started</span>
+          <span>{t('welcomeStep.getStarted')}</span>
           <ArrowRightIcon size={16} />
         </button>
       </div>

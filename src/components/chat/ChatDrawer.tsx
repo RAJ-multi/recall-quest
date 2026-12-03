@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState, useRef } from 'react';
 import type {
   ChatConversation,
@@ -45,6 +46,7 @@ export function ChatDrawer({
   onActionClick,
   streakDays,
 }: ChatDrawerProps) {
+  const { t } = useI18n();
   const [isSidebarOpenMobile, setIsSidebarOpenMobile] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -63,7 +65,7 @@ export function ChatDrawer({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Study Assistant"
+        aria-label={t('chatDrawer.studyAssistant')}
       >
         {/* Drawer Header */}
         <header className="chat-drawer-header">
@@ -72,7 +74,7 @@ export function ChatDrawer({
               type="button"
               className="chat-drawer-history-toggle"
               onClick={() => setIsSidebarOpenMobile((prev) => !prev)}
-              aria-label="Toggle chat history list"
+              aria-label={t('chatDrawer.toggleChatHistoryList')}
             >
               <MessageSquareIcon size={18} />
             </button>
@@ -80,24 +82,20 @@ export function ChatDrawer({
               <div className="chat-drawer-header__title-row">
                 <BrainIcon size={20} className="text-violet" />
                 <h2 className="chat-drawer-header__title">
-                  {activeConversation ? activeConversation.title : 'Study Assistant'}
+                  {activeConversation ? activeConversation.title : t('chatDrawer.studyAssistant')}
                 </h2>
               </div>
-              <span className="chat-drawer-header__subtitle">
-                Uses local rules to suggest what to study next.
-              </span>
+              <span className="chat-drawer-header__subtitle">{t('chatDrawer.usesLocalRulesToSuggestWhat')}</span>
             </div>
           </div>
 
           <div className="chat-drawer-header__actions">
-            <Badge variant="violet" icon={<SparklesIcon size={12} />}>
-              {streakDays}d Streak
-            </Badge>
+            <Badge variant="violet" icon={<SparklesIcon size={12} />}>{t('chatDrawer.streakdaysDStreak', { streakDays })}</Badge>
             <button
               type="button"
               className="chat-drawer-close-btn"
               onClick={onClose}
-              aria-label="Close Study Assistant"
+              aria-label={t('chatDrawer.closeStudyAssistant')}
             >
               <CloseIcon size={20} />
             </button>

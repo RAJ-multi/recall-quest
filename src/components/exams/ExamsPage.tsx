@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState, useMemo } from 'react';
 import type { ExamItem, ExamFormData, PriorityLevel } from '../../types/exam.ts';
 import {
@@ -39,6 +40,7 @@ export function ExamsPage({
   onSelectExamId,
   currentTime,
 }: ExamsPageProps) {
+  const { t } = useI18n();
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [examToEdit, setExamToEdit] = useState<ExamItem | null>(null);
@@ -76,11 +78,11 @@ export function ExamsPage({
       totalTopics > 0 ? Math.round((completedTopics / totalTopics) * 100) : 0;
 
     // Find nearest upcoming exam sorted by actual timestamp
-    let nextExamLabel = 'None scheduled';
+    let nextExamLabel = t('examsPage.noneScheduled');
     const upcomingExams = exams
       .map((e) => ({
         exam: e,
-        countdown: calculateCountdown(e.examDate, e.examTime, currentTime),
+        countdown: calculateCountdown(e.examDate, e.examTime, currentTime, t),
         timestamp: getExamTimestamp(e),
       }))
       .filter((item) => !item.countdown.isPast)
@@ -98,7 +100,7 @@ export function ExamsPage({
       averageCompletion,
       nextExamLabel,
     };
-  }, [exams, currentTime]);
+  }, [exams, currentTime, t]);
 
   // Filtered and sorted exam list.
   // Primary sort: soonest exam first (ascending timestamp).
@@ -156,20 +158,13 @@ export function ExamsPage({
         <div className="exams-page-header__left">
           <div className="exams-page-header__badge-row">
             <span className="dashboard-footer__badge">
-              <ExamsIcon size={13} />
-              Syllabus Tracking & Milestones
-            </span>
+              <ExamsIcon size={13} />{t('examsPage.syllabusTrackingMilestones')}</span>
             {hasSampleExams && (
-              <span className="sample-data-notice-pill">
-                Sample Data Active
-              </span>
+              <span className="sample-data-notice-pill">{t('examsPage.sampleDataActive')}</span>
             )}
           </div>
-          <h1 className="exams-page-header__title">My Exams & Syllabi</h1>
-          <p className="exams-page-header__subtitle">
-            Break syllabi into high-yield checkpoints, monitor dynamic countdowns,
-            and reinforce concepts before exam day.
-          </p>
+          <h1 className="exams-page-header__title">{t('examsPage.myExamsSyllabi')}</h1>
+          <p className="exams-page-header__subtitle">{t('examsPage.breakSyllabiIntoHighYieldCheckpoints')}</p>
         </div>
 
         <div className="exams-page-header__actions">
@@ -177,23 +172,23 @@ export function ExamsPage({
             type="button"
             className="btn btn--primary btn--lg"
             onClick={handleOpenAddModal}
-            aria-label="Add new examination"
+            aria-label={t('examsPage.addNewExamination')}
           >
             <PlusIcon size={18} />
-            <span>Add Examination</span>
+            <span>{t('examsPage.addExamination')}</span>
           </button>
         </div>
       </div>
 
       {/* Aggregate Metric Chips */}
-      <section className="exams-summary-strip" aria-label="Exams Overview Statistics">
+      <section className="exams-summary-strip" aria-label={t('examsPage.examsOverviewStatistics')}>
         <div className="exams-summary-chip">
           <div className="exams-summary-chip__icon exams-summary-chip__icon--violet">
             <ExamsIcon size={18} />
           </div>
           <div className="exams-summary-chip__data">
             <span className="exams-summary-chip__val">{stats.totalExams}</span>
-            <span className="exams-summary-chip__label">Active Exams</span>
+            <span className="exams-summary-chip__label">{t('examsPage.activeExams')}</span>
           </div>
         </div>
 
@@ -205,7 +200,7 @@ export function ExamsPage({
             <span className="exams-summary-chip__val">
               {stats.completedTopics} / {stats.totalTopics}
             </span>
-            <span className="exams-summary-chip__label">Topics Mastered</span>
+            <span className="exams-summary-chip__label">{t('examsPage.topicsMastered')}</span>
           </div>
         </div>
 
@@ -214,8 +209,8 @@ export function ExamsPage({
             <SparklesIcon size={18} />
           </div>
           <div className="exams-summary-chip__data">
-            <span className="exams-summary-chip__val">{stats.averageCompletion}%</span>
-            <span className="exams-summary-chip__label">Avg Readiness</span>
+            <span className="exams-summary-chip__val">{t('examsPage.averagecompletion', { averageCompletion: stats.averageCompletion })}</span>
+            <span className="exams-summary-chip__label">{t('examsPage.avgReadiness')}</span>
           </div>
         </div>
 
@@ -227,7 +222,7 @@ export function ExamsPage({
             <span className="exams-summary-chip__val exams-summary-chip__val--sm">
               {stats.nextExamLabel}
             </span>
-            <span className="exams-summary-chip__label">Nearest Milestone</span>
+            <span className="exams-summary-chip__label">{t('examsPage.nearestMilestone')}</span>
           </div>
         </div>
       </section>
@@ -239,52 +234,44 @@ export function ExamsPage({
           <input
             type="text"
             className="exams-toolbar__search-input"
-            placeholder="Filter by exam title or subject code..."
+            placeholder={t('examsPage.filterByExamTitleOrSubject')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Search examinations"
+            aria-label={t('examsPage.searchExaminations')}
           />
           {searchQuery && (
             <button
               type="button"
               className="exams-toolbar__clear-btn"
               onClick={() => setSearchQuery('')}
-              aria-label="Clear search query"
+              aria-label={t('examsPage.clearSearchQuery')}
             >
               &times;
             </button>
           )}
         </div>
 
-        <div className="exams-toolbar__priority-tabs" role="group" aria-label="Filter by priority">
+        <div className="exams-toolbar__priority-tabs" role="group" aria-label={t('examsPage.filterByPriority')}>
           <button
             type="button"
             className={`filter-pill ${priorityFilter === 'all' ? 'filter-pill--active' : ''}`}
             onClick={() => setPriorityFilter('all')}
-          >
-            All ({exams.length})
-          </button>
+          >{t('examsPage.allLength', { length: exams.length })}</button>
           <button
             type="button"
             className={`filter-pill ${priorityFilter === 'high' ? 'filter-pill--active' : ''}`}
             onClick={() => setPriorityFilter('high')}
-          >
-            High Priority
-          </button>
+          >{t('examsPage.highPriority')}</button>
           <button
             type="button"
             className={`filter-pill ${priorityFilter === 'medium' ? 'filter-pill--active' : ''}`}
             onClick={() => setPriorityFilter('medium')}
-          >
-            Moderate
-          </button>
+          >{t('examsPage.moderate')}</button>
           <button
             type="button"
             className={`filter-pill ${priorityFilter === 'normal' ? 'filter-pill--active' : ''}`}
             onClick={() => setPriorityFilter('normal')}
-          >
-            Normal
-          </button>
+          >{t('examsPage.normal')}</button>
         </div>
 
         {hasSampleExams && (
@@ -293,10 +280,10 @@ export function ExamsPage({
               type="button"
               className="btn btn--outline btn--sm text-rose"
               onClick={() => setIsClearSampleConfirmOpen(true)}
-              title="Back up and remove legacy sample data"
+              title={t('examsPage.backUpAndRemoveLegacySample')}
             >
               <TrashIcon size={13} />
-              <span>Clear Sample Data</span>
+              <span>{t('examsPage.clearSampleData')}</span>
             </button>
           </div>
         )}
@@ -309,11 +296,8 @@ export function ExamsPage({
           <div className="exams-zero-state__icon">
             <ExamsIcon size={42} />
           </div>
-          <h2 className="exams-zero-state__title">No examinations scheduled yet</h2>
-          <p className="exams-zero-state__desc">
-            Add your upcoming midterms, finals, or certification exams to activate
-            automated dynamic countdowns, syllabus checklists, and spaced recall tracking.
-          </p>
+          <h2 className="exams-zero-state__title">{t('examsPage.noExaminationsScheduledYet')}</h2>
+          <p className="exams-zero-state__desc">{t('examsPage.addYourUpcomingMidtermsFinalsOr')}</p>
           <div className="exams-zero-state__actions">
             <button
               type="button"
@@ -321,7 +305,7 @@ export function ExamsPage({
               onClick={handleOpenAddModal}
             >
               <PlusIcon size={16} />
-              <span>Schedule Your First Exam</span>
+              <span>{t('examsPage.scheduleYourFirstExam')}</span>
             </button>
           </div>
         </div>
@@ -331,10 +315,8 @@ export function ExamsPage({
           <div className="exams-zero-state__icon">
             <SearchIcon size={36} />
           </div>
-          <h2 className="exams-zero-state__title">No matching examinations found</h2>
-          <p className="exams-zero-state__desc">
-            No exams match your current search query "{searchQuery}" or selected priority filter.
-          </p>
+          <h2 className="exams-zero-state__title">{t('examsPage.noMatchingExaminationsFound')}</h2>
+          <p className="exams-zero-state__desc">{t('examsPage.noExamsMatchYourCurrentSearch', { searchQuery })}</p>
           <button
             type="button"
             className="btn btn--outline"
@@ -343,7 +325,7 @@ export function ExamsPage({
               setPriorityFilter('all');
             }}
           >
-            <span>Reset Filters</span>
+            <span>{t('examsPage.resetFilters')}</span>
           </button>
         </div>
       ) : (
@@ -351,12 +333,8 @@ export function ExamsPage({
           {/* Left Column: Exam Cards */}
           <div className="exams-list-column">
             <div className="exams-list-column__header">
-              <span className="text-muted-label">
-                Scheduled Exams ({filteredExams.length})
-              </span>
-              <span className="text-muted-tiny">
-                Select an exam to manage syllabus
-              </span>
+              <span className="text-muted-label">{t('examsPage.scheduledExamsLength', { length: filteredExams.length })}</span>
+              <span className="text-muted-tiny">{t('examsPage.selectAnExamToManageSyllabus')}</span>
             </div>
 
             <div className="exams-cards-grid">
@@ -389,11 +367,8 @@ export function ExamsPage({
                 <div className="syllabus-selection-placeholder__icon">
                   <BookOpenIcon size={36} />
                 </div>
-                <h3>Select an examination</h3>
-                <p>
-                  Click <strong>Manage Syllabus</strong> on any exam card to view,
-                  add, edit and check off individual revision topics.
-                </p>
+                <h3>{t('examsPage.selectAnExamination')}</h3>
+                <p>{t('examsPage.click') + " "}<strong>{t('examsPage.manageSyllabus')}</strong>{" " + t('examsPage.onAnyExamCardToView')}</p>
               </div>
             )}
           </div>
@@ -416,9 +391,9 @@ export function ExamsPage({
         isOpen={Boolean(examIdToDelete)}
         onClose={() => setExamIdToDelete(null)}
         onConfirm={handleConfirmDelete}
-        title="Delete Examination"
-        description="Are you sure you want to delete this examination? All associated syllabus topics, checklists and readiness records for this exam will be removed."
-        confirmLabel="Delete Exam"
+        title={t('examsPage.deleteExamination')}
+        description={t('examsPage.areYouSureYouWantTo')}
+        confirmLabel={t('examsPage.deleteExam')}
         variant="danger"
       />
 
@@ -427,9 +402,9 @@ export function ExamsPage({
         isOpen={isClearSampleConfirmOpen}
         onClose={() => setIsClearSampleConfirmOpen(false)}
         onConfirm={onClearSampleData}
-        title="Clear Sample Data"
-        description="This will remove only uncustomized sample syllabi. Any examinations you have created or customized will be permanently preserved."
-        confirmLabel="Clear Sample Syllabi"
+        title={t('examsPage.clearSampleData')}
+        description={t('examsPage.thisWillRemoveOnlyUncustomizedSample')}
+        confirmLabel={t('examsPage.clearSampleSyllabi')}
         variant="warning"
       />
     </div>

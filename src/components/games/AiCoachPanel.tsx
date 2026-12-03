@@ -1,3 +1,6 @@
+import type { TFunction } from 'i18next';
+import { translateMessage } from '../../i18n/translateMessage.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { GameSessionSummary, GradedRecallResult, MemoryCoachLesson, MemoryCoachResponse } from '../../types/game.ts';
 import {
@@ -6,9 +9,11 @@ import {
   type MemoryCoachProgress,
 } from '../../services/memoryCoachService.ts';
 import { buildRuleBasedLesson } from '../../services/memoryCoachLessons.ts';
-import { evaluateRecallAnswer, getRecallGrade } from '../../services/recallEvaluator.ts';
+import { evaluateRecallAnswer, getConcealedRecallPrompt, getRecallGrade } from '../../services/recallEvaluator.ts';
+import { useRecallIntegrity } from '../../utils/useRecallIntegrity.ts';
 import { Card } from '../common/Card.tsx';
 import { Badge } from '../common/Badge.tsx';
+import { MemorizationContent, RecallAnswerInput, RecallIntegrityNotice } from './RecallIntegrity.tsx';
 import {
   BrainIcon,
   SparklesIcon,
@@ -24,20 +29,20 @@ interface AiCoachPanelProps {
 
 const heuristicCoach = new HeuristicRuleBasedCoach();
 
-function progressMessage(status: MemoryCoachProgress): string {
+function progressMessage(status: MemoryCoachProgress, t: TFunction): string {
   switch (status.phase) {
     case 'preparing':
-      return 'Preparing the on-device model…';
+      return translateMessage(t, 'Preparing the on-device model…');
     case 'downloading':
-      return `Downloading the on-device model (${Math.round(status.progress * 100)}%)…`;
+      return t('aiCoachPanel.downloadingModel', { progress: Math.round(status.progress * 100) });
     case 'generating':
       if (status.preparation === 'still-pending') {
-        return 'The on-device model is still preparing. Firebase can use cloud fallback for this analysis.';
+        return translateMessage(t, 'The on-device model is still preparing. Firebase can use cloud fallback for this analysis.');
       }
       if (status.preparation === 'failed') {
-        return 'On-device setup failed. Firebase can use cloud fallback for this analysis.';
+        return translateMessage(t, 'On-device setup failed. Firebase can use cloud fallback for this analysis.');
       }
-      return 'Analyzing this session…';
+      return translateMessage(t, 'Analyzing this session…');
   }
 }
 
@@ -54,6 +59,8 @@ function CoachChallenge({
   onNext: () => void;
   onExit: () => void;
 }) {
+  const { t } = useI18n();
+  const { reportBlocked, showNotice } = useRecallIntegrity();
   const inputId = useId();
   const studyButton = useRef<HTMLButtonElement>(null);
   const answerField = useRef<HTMLInputElement>(null);
@@ -74,67 +81,69 @@ function CoachChallenge({
     : null;
 
   return (
-    <section className="ai-coach-section" aria-label="Coach practice">
+    <section className="ai-coach-section" aria-label={t('aiCoachPanel.coachPractice')}>
       <h3 className="ai-coach-section__title">
-        {lesson.challenge.kind === 'retry' ? 'Study, hide, retry' : 'Follow-up question'} {index + 1} of {total}
-      </h3>
+        {lesson.challenge.kind === 'retry' ? t('aiCoachPanel.studyHideRetry') : t('aiCoachPanel.followUpQuestion')}{" " + t('aiCoachPanel.valueOfTotal', { value: index + 1, total })}</h3>
       <span className="text-muted-tiny">
-        {lesson.challenge.kind === 'retry' ? 'Rule-based retry'
-          : lesson.challenge.source === 'ai' ? 'AI-generated question' : 'Rule-based question'}
+        {lesson.challenge.kind === 'retry' ? t('aiCoachPanel.ruleBasedRetry')
+          : lesson.challenge.source === 'ai' ? t('aiCoachPanel.aiGeneratedQuestion') : t('aiCoachPanel.ruleBasedQuestion')}
       </span>
       {studying ? (
         <div className="ai-coach-technique-card">
-          <p>{lesson.attempt.card.prompt}</p>
-          <p className="font-semibold">{expectedTerm}</p>
-          <button ref={studyButton} type="button" className="btn btn--primary btn--sm" onClick={() => setStudying(false)}>
-            Hide answer and try
-          </button>
+          <MemorizationContent onBlocked={reportBlocked}>
+            <p>{lesson.attempt.card.prompt}</p>
+            <p className="font-semibold">{expectedTerm}</p>
+          </MemorizationContent>
+          <button ref={studyButton} type="button" className="btn btn--primary btn--sm" onClick={() => setStudying(false)}>{t('aiCoachPanel.hideAnswerAndTry')}</button>
         </div>
       ) : (
         <form className="game-input-group" onSubmit={(event) => {
           event.preventDefault();
           if (!evaluation && answer.trim()) setEvaluation(evaluateRecallAnswer(expectedTerm, answer, 'code'));
         }}>
-          <label htmlFor={inputId} className="game-input-group__label">{lesson.challenge.question}</label>
-          <input
-            ref={answerField}
+          <label htmlFor={inputId} className="game-input-group__label">
+            {getConcealedRecallPrompt({ prompt: lesson.challenge.question, term: expectedTerm })}
+          </label>
+          <RecallAnswerInput
+            inputRef={answerField}
             id={inputId}
             className="game-input-group__field"
             autoComplete="off"
             spellCheck={false}
             value={answer}
             readOnly={!!evaluation}
-            onChange={(event) => setAnswer(event.currentTarget.value)}
+            onValueChange={setAnswer}
+            onBlocked={reportBlocked}
           />
           {evaluation ? (
             <>
               <div className="ai-coach-technique-card" role="status">
                 <Badge variant={evaluation.grade === 'correct' ? 'emerald' : evaluation.grade === 'partial' ? 'amber' : 'rose'}>
-                  {evaluation.grade === 'correct' ? 'Correct on this attempt' : evaluation.grade === 'partial' ? 'Partial credit' : 'Missed'}
+                  {evaluation.grade === 'correct' ? t('aiCoachPanel.correctOnThisAttempt') : evaluation.grade === 'partial' ? t('aiCoachPanel.partialCredit') : t('aiCoachPanel.missed')}
                 </Badge>
-                <p>Expected answer <strong>{expectedTerm}</strong></p>
-                <p>{correction?.explanation ?? evaluation.feedbackMessage}</p>
+                <p>{t('aiCoachPanel.expectedAnswer') + " "}<strong>{expectedTerm}</strong></p>
+                <p>{translateMessage(t, correction?.explanation ?? evaluation.feedbackMessage)}</p>
                 {correction?.example && <p>{correction.example}</p>}
               </div>
               <button ref={nextButton} type="button" className="btn btn--primary btn--sm" onClick={onNext}>
-                {index + 1 < total ? 'Next practice card' : 'See revision plan'}
+                {index + 1 < total ? t('aiCoachPanel.nextPracticeCard') : t('aiCoachPanel.seeRevisionPlan')}
               </button>
             </>
           ) : (
-            <button type="submit" className="btn btn--primary btn--sm" disabled={!answer.trim()}>
-              Check answer
-            </button>
+            <button type="submit" className="btn btn--primary btn--sm" disabled={!answer.trim()}>{t('aiCoachPanel.checkAnswer')}</button>
           )}
         </form>
       )}
       <div className="ai-coach-controls">
-        <button type="button" className="btn btn--ghost btn--sm" onClick={onExit}>Back to coach review</button>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={onExit}>{t('aiCoachPanel.backToCoachReview')}</button>
       </div>
+      {!evaluation && <RecallIntegrityNotice visible={showNotice} />}
     </section>
   );
 }
 
 export function AiCoachPanel({ summary, onPracticeChange }: AiCoachPanelProps) {
+  const { t } = useI18n();
   const consentId = useId();
   const activeRequest = useRef<AbortController | null>(null);
   const [result, setResult] = useState<MemoryCoachResponse | null>(null);
@@ -220,12 +229,12 @@ export function AiCoachPanel({ summary, onPracticeChange }: AiCoachPanelProps) {
 
   return (
     <Card
-      title="Cognitive Memory Coach"
-      subtitle="Review mistakes, practice a correction, and plan your revision"
+      title={t('aiCoachPanel.cognitiveMemoryCoach')}
+      subtitle={t('aiCoachPanel.reviewMistakesPracticeACorrectionAnd')}
       icon={<BrainIcon size={22} />}
       headerAction={
         <Badge variant={isFirebase ? 'emerald' : 'violet'} icon={<CpuIcon size={12} />}>
-          {isFirebase ? 'Firebase AI Logic' : 'Rule-Based Fallback'}
+          {isFirebase ? t('aiCoachPanel.firebaseAiLogic') : t('aiCoachPanel.ruleBasedFallback')}
         </Badge>
       }
       variant="highlight"
@@ -234,8 +243,8 @@ export function AiCoachPanel({ summary, onPracticeChange }: AiCoachPanelProps) {
       <div className="ai-coach-transparency-banner" role="status" aria-live="polite">
         <SparklesIcon size={16} />
         <div>
-          <span className="ai-coach-transparency-title">Analysis source: {inferenceLabel}</span>
-          <p className="ai-coach-transparency-desc">{statusMessage}</p>
+          <span className="ai-coach-transparency-title">{t('aiCoachPanel.analysisSourceInferencelabel', { inferenceLabel })}</span>
+          <p className="ai-coach-transparency-desc">{translateMessage(t, statusMessage)}</p>
         </div>
       </div>
 
@@ -253,15 +262,13 @@ export function AiCoachPanel({ summary, onPracticeChange }: AiCoachPanelProps) {
       ) : (
         <>
           {lessons.length > 0 && (
-            <div className="ai-coach-controls" role="group" aria-label="Memory coach analysis options">
+            <div className="ai-coach-controls" role="group" aria-label={t('aiCoachPanel.memoryCoachAnalysisOptions')}>
               <button
                 type="button"
                 className="btn btn--outline btn--sm"
                 onClick={() => void runAnalysis('on-device')}
                 disabled={loading}
-              >
-                Analyze on this device only
-              </button>
+              >{t('aiCoachPanel.analyzeOnThisDeviceOnly')}</button>
 
               <div className="ai-coach-consent">
                 <label className="ai-coach-consent__label" htmlFor={consentId}>
@@ -272,64 +279,56 @@ export function AiCoachPanel({ summary, onPracticeChange }: AiCoachPanelProps) {
                     onChange={(event) => setCloudConsent(event.currentTarget.checked)}
                     disabled={loading}
                   />
-                  <span>
-                    I agree that this analysis may send up to three selected card prompts, expected answers,
-                    my responses, and their grades and grading reasons to Google’s Gemini cloud if
-                    on-device inference is unavailable. This consent applies to this analysis only.
-                  </span>
+                  <span>{t('aiCoachPanel.iAgreeThatThisAnalysisMay')}</span>
                 </label>
                 <button
                   type="button"
                   className="btn btn--primary btn--sm"
                   onClick={() => void runAnalysis('hybrid')}
                   disabled={loading || !cloudConsent}
-                >
-                  Analyze with on-device preference and cloud fallback
-                </button>
+                >{t('aiCoachPanel.analyzeWithOnDevicePreferenceAnd')}</button>
               </div>
             </div>
           )}
 
           {progress && (
             <div className="ai-coach-controls">
-              <p className="ai-coach-progress" role="status">{progressMessage(progress)}</p>
-              <button type="button" className="btn btn--outline btn--sm" onClick={cancelAnalysis}>
-                Cancel AI analysis
-              </button>
+              <p className="ai-coach-progress" role="status">{progressMessage(progress, t)}</p>
+              <button type="button" className="btn btn--outline btn--sm" onClick={cancelAnalysis}>{t('aiCoachPanel.cancelAiAnalysis')}</button>
             </div>
           )}
 
           {lessons.length ? (
             <>
               <section className="ai-coach-section">
-                <h3 className="ai-coach-section__title"><CheckCircleIcon size={16} /> Review your mistakes</h3>
+                <h3 className="ai-coach-section__title"><CheckCircleIcon size={16} />{" " + t('aiCoachPanel.reviewYourMistakes')}</h3>
                 {lessons.map(({ attemptRef, attempt, explanation, example, mnemonic, source }) => {
                   const partial = getRecallGrade(attempt.evaluation) === 'partial';
                   return (
                     <article className="ai-coach-technique-card" key={attemptRef}>
                       <div className="ai-coach-technique-card__top">
-                        <Badge variant={partial ? 'amber' : 'rose'} size="sm">{partial ? 'Partial' : 'Missed'}</Badge>
+                        <Badge variant={partial ? 'amber' : 'rose'} size="sm">{partial ? t('aiCoachPanel.partial') : t('aiCoachPanel.missed')}</Badge>
                         <span className="text-muted-tiny">{
-                          source === 'ai' ? 'AI teaching' : source === 'mixed' ? 'AI and rule-based teaching' : 'Rule-based teaching'
+                          source === 'ai' ? t('aiCoachPanel.aiTeaching') : source === 'mixed' ? t('aiCoachPanel.aiAndRuleBasedTeaching') : t('aiCoachPanel.ruleBasedTeaching')
                         }</span>
                       </div>
                       <p>{attempt.card.prompt}</p>
                       <div className="game-summary-attempt-detail-grid">
                         <div>
-                          <span className="text-muted-label">Your answer</span>
-                          <p>{attempt.userResponse.trim() || 'No answer submitted'}</p>
+                          <span className="text-muted-label">{t('aiCoachPanel.yourAnswer')}</span>
+                          <p>{attempt.userResponse.trim() || t('aiCoachPanel.noAnswerSubmitted')}</p>
                         </div>
                         <div>
-                          <span className="text-muted-label">Expected answer</span>
+                          <span className="text-muted-label">{t('aiCoachPanel.expectedAnswer')}</span>
                           <p className="text-emerald font-semibold">{attempt.expectedTerm}</p>
                         </div>
                       </div>
-                      <p className="ai-coach-technique-card__desc">{explanation}</p>
-                      {example && <p><strong>Example </strong>{example}</p>}
+                      <p className="ai-coach-technique-card__desc">{translateMessage(t, explanation)}</p>
+                      {example && <p><strong>{t('aiCoachPanel.example') + " "}</strong>{translateMessage(t, example)}</p>}
                       {mnemonic && (
                         <div className="ai-coach-technique-card__example">
-                          <span className="text-muted-tiny">Memory cue</span>
-                          <p>{mnemonic}</p>
+                          <span className="text-muted-tiny">{t('aiCoachPanel.memoryCue')}</span>
+                          <p>{translateMessage(t, mnemonic)}</p>
                         </div>
                       )}
                     </article>
@@ -345,17 +344,15 @@ export function AiCoachPanel({ summary, onPracticeChange }: AiCoachPanelProps) {
                       setPracticeIndex(0);
                       onPracticeChange(true);
                     }}
-                  >
-                    Try a follow-up
-                  </button>
+                  >{t('aiCoachPanel.tryAFollowUp')}</button>
                 </div>
               </section>
               <section className="ai-coach-next-step-box">
-                <h3 ref={revisionHeading} tabIndex={-1} className="ai-coach-section__title"><BookOpenIcon size={16} /> Revision plan</h3>
+                <h3 ref={revisionHeading} tabIndex={-1} className="ai-coach-section__title"><BookOpenIcon size={16} />{" " + t('aiCoachPanel.revisionPlan')}</h3>
                 <ul className="ai-coach-mistakes-list">
                   {lessons.map(({ attemptRef, attempt, revisionReason }) => (
                     <li key={attemptRef} className="ai-coach-mistake-item">
-                      <span><strong>{attempt.expectedTerm}</strong> · {revisionReason}</span>
+                      <span><strong>{attempt.expectedTerm}</strong> · {translateMessage(t, revisionReason)}</span>
                     </li>
                   ))}
                 </ul>
@@ -363,8 +360,8 @@ export function AiCoachPanel({ summary, onPracticeChange }: AiCoachPanelProps) {
             </>
           ) : (
             <p>{summary.attempts.length
-              ? 'All answers were correct in this session. Return when the cards are due for review.'
-              : 'Complete a practice session to get coaching feedback.'}</p>
+              ? t('aiCoachPanel.allAnswersWereCorrectInThis')
+              : t('aiCoachPanel.completeAPracticeSessionToGet')}</p>
           )}
         </>
       )}

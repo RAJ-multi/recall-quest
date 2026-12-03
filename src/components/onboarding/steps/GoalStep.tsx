@@ -1,3 +1,5 @@
+import { translateMessage } from '../../../i18n/translateMessage.ts';
+import { useI18n } from '../../../i18n/useI18n.ts';
 import { useState } from 'react';
 import { ArrowRightIcon, ClockIcon } from '../../common/Icons.tsx';
 
@@ -21,14 +23,13 @@ export function GoalStep({
   onBack,
   onSkip,
 }: GoalStepProps) {
+  const { t } = useI18n();
   const [selectedMinutes, setSelectedMinutes] = useState<number>(initialGoalMinutes || 30);
 
   return (
     <div className="onboarding-step">
-      <h2 className="onboarding-step__title">Set your daily study goal</h2>
-      <p className="onboarding-step__subtitle">
-        Short, consistent recall sessions outperform cramming. This syncs directly with your Settings.
-      </p>
+      <h2 className="onboarding-step__title">{t('goalStep.setYourDailyStudyGoal')}</h2>
+      <p className="onboarding-step__subtitle">{t('goalStep.shortConsistentRecallSessionsOutperformCramming')}</p>
 
       <div className="onboarding-option-grid onboarding-option-grid--2col">
         {GOAL_OPTIONS.map((opt) => {
@@ -45,28 +46,24 @@ export function GoalStep({
             >
               <div className="onboarding-choice-card__header">
                 <ClockIcon size={18} />
-                <span className="onboarding-choice-card__title">{opt.label}</span>
+                <span className="onboarding-choice-card__title">{translateMessage(t, opt.label)}</span>
               </div>
-              <span className="onboarding-choice-card__desc">{opt.desc}</span>
+              <span className="onboarding-choice-card__desc">{translateMessage(t, opt.desc)}</span>
             </button>
           );
         })}
       </div>
 
       <div className="onboarding-step__actions">
-        <button type="button" className="btn btn--ghost" onClick={onBack}>
-          Back
-        </button>
+        <button type="button" className="btn btn--ghost" onClick={onBack}>{t('goalStep.back')}</button>
         <div className="onboarding-step__actions-right">
-          <button type="button" className="btn btn--ghost" onClick={onSkip}>
-            Skip
-          </button>
+          <button type="button" className="btn btn--ghost" onClick={onSkip}>{t('goalStep.skip')}</button>
           <button
             type="button"
             className="btn btn--primary"
             onClick={() => onContinue(selectedMinutes)}
           >
-            <span>Continue</span>
+            <span>{t('goalStep.continue')}</span>
             <ArrowRightIcon size={16} />
           </button>
         </div>

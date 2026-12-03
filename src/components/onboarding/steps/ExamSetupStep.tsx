@@ -1,3 +1,5 @@
+import { translateMessage } from '../../../i18n/translateMessage.ts';
+import { useI18n } from '../../../i18n/useI18n.ts';
 import { useState } from 'react';
 import type { ExamFormData, PriorityLevel } from '../../../types/exam.ts';
 import { getTodayLocalDateString } from '../../../utils/dateUtils.ts';
@@ -16,6 +18,7 @@ export function ExamSetupStep({
   onBack,
   onSkip,
 }: ExamSetupStepProps) {
+  const { t } = useI18n();
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState(defaultSubject ?? '');
   const [examDate, setExamDate] = useState('');
@@ -41,28 +44,24 @@ export function ExamSetupStep({
     <form className="onboarding-step" onSubmit={handleSubmit}>
       <div className="onboarding-step__badge-line">
         <ExamsIcon size={18} className="text-violet" />
-        <span>Optional First Exam</span>
+        <span>{t('examSetupStep.optionalFirstExam')}</span>
       </div>
-      <h2 className="onboarding-step__title">Add your upcoming exam</h2>
-      <p className="onboarding-step__subtitle">
-        Schedule your first exam to activate live countdowns, or skip and create an exam in My Exams later. Add a syllabus topic before starting a game.
-      </p>
+      <h2 className="onboarding-step__title">{t('examSetupStep.addYourUpcomingExam')}</h2>
+      <p className="onboarding-step__subtitle">{t('examSetupStep.scheduleYourFirstExamToActivate')}</p>
 
       {error && (
         <div className="onboarding-error-banner" role="alert">
-          {error}
+          {translateMessage(t, error)}
         </div>
       )}
 
       <div className="onboarding-form-group">
-        <label htmlFor="onboarding-exam-title" className="onboarding-label">
-          Exam Title
-        </label>
+        <label htmlFor="onboarding-exam-title" className="onboarding-label">{t('examSetupStep.examTitle')}</label>
         <input
           id="onboarding-exam-title"
           type="text"
           className="onboarding-input"
-          placeholder="e.g., Data Structures Midterm"
+          placeholder={t('examSetupStep.eGDataStructuresMidterm')}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={80}
@@ -71,14 +70,12 @@ export function ExamSetupStep({
 
       <div className="onboarding-form-row">
         <div className="onboarding-form-group">
-          <label htmlFor="onboarding-exam-subject" className="onboarding-label">
-            Subject
-          </label>
+          <label htmlFor="onboarding-exam-subject" className="onboarding-label">{t('examSetupStep.subject')}</label>
           <input
             id="onboarding-exam-subject"
             type="text"
             className="onboarding-input"
-            placeholder="e.g., Computer Science"
+            placeholder={t('examSetupStep.eGComputerScience')}
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             maxLength={48}
@@ -86,9 +83,7 @@ export function ExamSetupStep({
         </div>
 
         <div className="onboarding-form-group">
-          <label htmlFor="onboarding-exam-date" className="onboarding-label">
-            Exam Date
-          </label>
+          <label htmlFor="onboarding-exam-date" className="onboarding-label">{t('examSetupStep.examDate')}</label>
           <input
             id="onboarding-exam-date"
             type="date"
@@ -101,7 +96,7 @@ export function ExamSetupStep({
       </div>
 
       <div className="onboarding-form-group">
-        <span className="onboarding-label">Priority</span>
+        <span className="onboarding-label">{t('examSetupStep.priority')}</span>
         <div className="onboarding-priority-row">
           {(['high', 'medium', 'normal'] as PriorityLevel[]).map((level) => (
             <button
@@ -111,22 +106,18 @@ export function ExamSetupStep({
               onClick={() => setPriority(level)}
               aria-pressed={priority === level}
             >
-              {level.charAt(0).toUpperCase() + level.slice(1)}
+              {t('examSetupStep.priority.' + level)}
             </button>
           ))}
         </div>
       </div>
 
       <div className="onboarding-step__actions">
-        <button type="button" className="btn btn--ghost" onClick={onBack}>
-          Back
-        </button>
+        <button type="button" className="btn btn--ghost" onClick={onBack}>{t('examSetupStep.back')}</button>
         <div className="onboarding-step__actions-right">
-          <button type="button" className="btn btn--ghost" onClick={onSkip}>
-            Skip for now
-          </button>
+          <button type="button" className="btn btn--ghost" onClick={onSkip}>{t('examSetupStep.skipForNow')}</button>
           <button type="submit" className="btn btn--primary">
-            <span>Save Exam &amp; Continue</span>
+            <span>{t('examSetupStep.saveExamContinue')}</span>
             <ArrowRightIcon size={16} />
           </button>
         </div>

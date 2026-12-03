@@ -1,3 +1,5 @@
+import { formatSeconds } from '../../i18n/format.ts';
+import { useI18n } from '../../i18n/useI18n.ts';
 import { useState } from 'react';
 import type { GameSessionSummary, GameMode } from '../../types/game.ts';
 import { getRecallGrade } from '../../services/recallEvaluator.ts';
@@ -19,6 +21,7 @@ interface SessionHistoryTableProps {
 }
 
 export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
+  const { t, language } = useI18n();
   const [modeFilter, setModeFilter] = useState<'all' | GameMode>('all');
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
 
@@ -34,14 +37,14 @@ export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
   if (sessions.length === 0) {
     return (
       <Card
-        title="Session History Log"
-        subtitle="Chronological audit of every completed recall sprint"
+        title={t('sessionHistoryTable.sessionHistoryLog')}
+        subtitle={t('sessionHistoryTable.chronologicalAuditOfEveryCompletedRecall')}
         icon={<HistoryIcon size={20} />}
         variant="default"
         className="session-history-card"
       >
         <div className="analytics-empty-inline">
-          <p>No completed recall sessions recorded yet. Launch a session in the Arena to start logging history.</p>
+          <p>{t('sessionHistoryTable.noCompletedRecallSessionsRecordedYet')}</p>
         </div>
       </Card>
     );
@@ -49,32 +52,26 @@ export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
 
   return (
     <Card
-      title="Session History Log"
-      subtitle="Chronological audit of every completed recall sprint"
+      title={t('sessionHistoryTable.sessionHistoryLog')}
+      subtitle={t('sessionHistoryTable.chronologicalAuditOfEveryCompletedRecall')}
       icon={<HistoryIcon size={20} />}
       headerAction={
-        <div className="session-history-filter-pills" role="group" aria-label="Filter by Mode">
+        <div className="session-history-filter-pills" role="group" aria-label={t('sessionHistoryTable.filterByMode')}>
           <button
             type="button"
             className={`session-filter-pill ${modeFilter === 'all' ? 'session-filter-pill--active' : ''}`}
             onClick={() => setModeFilter('all')}
-          >
-            All ({sessions.length})
-          </button>
+          >{t('sessionHistoryTable.allLength', { length: sessions.length })}</button>
           <button
             type="button"
             className={`session-filter-pill ${modeFilter === 'code' ? 'session-filter-pill--active' : ''}`}
             onClick={() => setModeFilter('code')}
-          >
-            Code Recall
-          </button>
+          >{t('sessionHistoryTable.codeRecall')}</button>
           <button
             type="button"
             className={`session-filter-pill ${modeFilter === 'voice' ? 'session-filter-pill--active' : ''}`}
             onClick={() => setModeFilter('voice')}
-          >
-            Voice Recall
-          </button>
+          >{t('sessionHistoryTable.voiceRecall')}</button>
         </div>
       }
       variant="default"
@@ -90,7 +87,7 @@ export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
                 (new Date(session.endedAt).getTime() - new Date(session.startedAt).getTime()) / 1000
               )
             );
-            const dateStr = new Date(session.startedAt).toLocaleDateString(undefined, {
+            const dateStr = new Date(session.startedAt).toLocaleDateString(language, {
               month: 'short',
               day: 'numeric',
               hour: '2-digit',
@@ -114,11 +111,11 @@ export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
                   <div className="session-history-row__main">
                     <div className="session-history-row__mode-badge">
                       {session.mode === 'code' ? (
-                        <span title="Code Recall">
+                        <span title={t('sessionHistoryTable.codeRecall')}>
                           <KeyboardIcon size={16} />
                         </span>
                       ) : (
-                        <span title="Voice Recall">
+                        <span title={t('sessionHistoryTable.voiceRecall')}>
                           <VolumeIcon size={16} />
                         </span>
                       )}
@@ -133,8 +130,7 @@ export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
 
                   <div className="session-history-row__stats">
                     <span className="session-history-row__stat">
-                      <strong>{session.totalCards}</strong> cards
-                    </span>
+                      <strong>{session.totalCards}</strong>{" " + t('sessionHistoryTable.cards')}</span>
 
                     <span
                       className={`session-history-row__stat font-semibold ${
@@ -144,12 +140,10 @@ export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
                           ? 'text-amber'
                           : 'text-rose'
                       }`}
-                    >
-                      {session.accuracyPercentage}%
-                    </span>
+                    >{t('sessionHistoryTable.accuracypercentage', { accuracyPercentage: session.accuracyPercentage })}</span>
 
                     <span className="session-history-row__stat text-muted">
-                      {durationSec}s
+                      {formatSeconds(durationSec, language)}
                     </span>
 
                     <span className="session-history-row__arrow">
@@ -162,10 +156,10 @@ export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
                 {isExpanded && (
                   <div className="session-history-row__details">
                     <div className="session-history-attempts-header">
-                      <span>Target Concept</span>
-                      <span>Your Response</span>
-                      <span>Status</span>
-                      <span>Diff / Precision</span>
+                      <span>{t('sessionHistoryTable.targetConcept')}</span>
+                      <span>{t('sessionHistoryTable.yourResponse')}</span>
+                      <span>{t('sessionHistoryTable.status')}</span>
+                      <span>{t('sessionHistoryTable.diffPrecision')}</span>
                     </div>
 
                     <div className="session-history-attempts-list">
@@ -175,21 +169,15 @@ export function SessionHistoryTable({ sessions }: SessionHistoryTableProps) {
                             {attempt.expectedTerm}
                           </span>
                           <span className="attempt-user">
-                            {attempt.userResponse || <em className="text-muted">(Blank)</em>}
+                            {attempt.userResponse || <em className="text-muted">{t('sessionHistoryTable.blank')}</em>}
                           </span>
                           <span className="attempt-badge">
                             {getRecallGrade(attempt.evaluation) === 'correct' ? (
-                              <Badge variant="emerald" size="sm" icon={<CheckIcon size={10} />}>
-                                Exact
-                              </Badge>
+                              <Badge variant="emerald" size="sm" icon={<CheckIcon size={10} />}>{t('sessionHistoryTable.exact')}</Badge>
                             ) : getRecallGrade(attempt.evaluation) === 'partial' ? (
-                              <Badge variant="amber" size="sm" icon={<ZapIcon size={10} />}>
-                                Partial
-                              </Badge>
+                              <Badge variant="amber" size="sm" icon={<ZapIcon size={10} />}>{t('sessionHistoryTable.partial')}</Badge>
                             ) : (
-                              <Badge variant="rose" size="sm" icon={<XIcon size={10} />}>
-                                Missed
-                              </Badge>
+                              <Badge variant="rose" size="sm" icon={<XIcon size={10} />}>{t('sessionHistoryTable.missed')}</Badge>
                             )}
                           </span>
                           <div className="attempt-diff-chips">
